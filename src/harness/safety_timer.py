@@ -59,20 +59,23 @@ class SafetyTimerCalculator:
         # 안전(SAFE): 설정 안전시간 이후
         if elapsed_hours < 2.0:
             zone = SafetyZone.DANGER
-            message = "🚨 [절대 운동 금지] 식사 후 소화 초기입니다. 댄스, 러닝, 땀 배출 활동을 절대 금지합니다."
+            message = "[절대 운동 금지] 식사 후 소화 초기입니다. 댄스, 러닝, 땀 배출 활동을 절대 금지합니다."
             color = "#e53e3e"  # Red
         elif elapsed_hours < effective_safe_hours:
             zone = SafetyZone.CAUTION
-            message = "⚠️ [운동 주의 구간] 가벼운 일상 활동만 가능하며, 심박수를 높이거나 땀을 흘리는 유산소 운동은 금지됩니다."
+            message = "[운동 주의 구간] 가벼운 일상 활동만 가능하며, 심박수를 높이거나 땀을 흘리는 유산소 운동은 금지됩니다."
             color = "#dd6b20"  # Orange/Yellow
         else:
             zone = SafetyZone.SAFE
-            message = "✅ [안전 구간] 권장 소화 안전 시간이 경과했습니다. 정상적인 활동이 가능합니다."
+            message = "[안전 구간] 권장 소화 안전 시간이 경과했습니다. 정상적인 활동이 가능합니다."
             color = "#38a169"  # Green
 
         rem_h = int(remaining_seconds // 3600)
         rem_m = int((remaining_seconds % 3600) // 60)
         rem_s = int(remaining_seconds % 60)
+
+        target_safe_dt = meal_end_time + timedelta(hours=effective_safe_hours)
+        danger_end_dt = meal_end_time + timedelta(hours=2.0)
 
         return {
             "current_zone": zone.name,
@@ -83,6 +86,9 @@ class SafetyTimerCalculator:
             "effective_safe_hours": effective_safe_hours,
             "remaining_seconds": int(remaining_seconds),
             "remaining_formatted": f"{rem_h:02d}:{rem_m:02d}:{rem_s:02d}",
+            "target_safe_time": target_safe_dt.isoformat(),
+            "target_safe_time_formatted": target_safe_dt.strftime("%H:%M"),
+            "danger_end_time_formatted": danger_end_dt.strftime("%H:%M"),
             "is_exercise_safe": (zone == SafetyZone.SAFE),
             "allergen_warnings": allergen_warnings
         }

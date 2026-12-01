@@ -147,6 +147,79 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertIn("기립 시 시야 소실/흐림", report)
         self.assertIn("충족 (다발 장기 침범)", report)
 
+    def test_timer_target_time_and_meal_edit(self):
+        """목표 완료 시각 계산 및 타이머 등록 후 식단 수정 동기화 검증"""
+        now = datetime(2026, 12, 2, 20, 0, 0)
+        meal_time = datetime(2026, 12, 2, 19, 0, 0)
+        res = SafetyTimerCalculator.calculate_status(meal_time, now, safe_hours=4.0, allergen_tags=["밀가루"])
+        self.assertEqual(res["danger_end_time_formatted"], "21:00")
+        self.assertEqual(res["target_safe_time_formatted"], "00:00")
+
+        # 활성 타이머 + 이력 등록 후 식단 수정
+        self.storage.save_active_timer("19:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="치킨버거")
+        hist_id = self.storage.log_timer_history("19:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="치킨버거")
+        updated = self.storage.update_timer_history(
+            hist_id, meal_type="저녁", meal_desc="버거킹 치킨버거 세트", allergen_tags=["밀가루", "계란"]
+        )
+        self.assertTrue(updated)
+        active = self.storage.get_active_timer()
+        self.assertEqual(active["meal_desc"], "버거킹 치킨버거 세트")
+        self.assertIn("계란", active["allergen_tags"])
+
+    def test_condition_history_meal_analytics_and_longitudinal_report(self):
+        """트래커 저장 내역, 식단 분석 및 의사용 추이 종합 보고서 검증"""
+        st = MultiConditionStatus(
+            anaphylaxis_status=AnaphylaxisStatus.WARNING,
+            asthma_status=AsthmaStatus.COUGH,
+            cold_flu_active=True,
+            fatigue_level=4,
+            notes="가벼운 기침 및 피로"
+        )
+        self.storage.save_condition_status(st)
+        cond_hist = self.storage.get_condition_status_history()
+        self.assertEqual(len(cond_hist), 1)
+        self.assertEqual(cond_hist[0]["notes"], "가벼운 기침 및 피로")
+
+        self.storage.log_timer_history("19:30", 4.0, ["밀가루"], meal_type="저녁", meal_desc="버거킹 치킨버거")
+        self.storage.log_timer_history("12:30", 4.0, [], meal_type="점심", meal_desc="된장찌개")
+
+        profile, episode = HistParser.parse_file("hist/20261129.md")
+        self.storage.save_patient_profile(profile)
+        self.storage.save_episode(episode)
+
+        analytics = self.storage.get_meal_analytics()
+        self.assertEqual(analytics["total_meals"], 2)
+        self.assertEqual(analytics["allergen_counts"]["밀가루"], 1)
+        self.assertGreaterEqual(len(analytics["correlated_meals"]), 1)
+
+        summary_md = MedicalReporter.generate_longitudinal_report(
+            [episode], profile, condition_logs=cond_hist, meal_analytics=analytics
+        )
+        self.assertIn("누적 추이 종합 요약서", summary_md)
+        self.assertIn("누적 에피소드 시계열 추이표", summary_md)
+        self.assertIn("일상 관리 추이", summary_md)
+
+    def test_backup_export_verify_and_integrity(self):
+        """무결성 검증, JSON 백업 SHA-256 검증 및 변조 탐지 테스트"""
+        profile, episode = HistParser.parse_file("hist/20261129.md")
+        self.storage.save_patient_profile(profile)
+        self.storage.save_episode(episode)
+
+        verify_res = self.storage.verify_integrity("hist")
+        self.assertEqual(verify_res["table_counts"]["episodes"], 1)
+        self.assertTrue(any(c["status"] == "PASS" for c in verify_res["checks"]))
+
+        bundle = self.storage.export_full_backup_json("hist")
+        v_ok = self.storage.verify_backup_json(bundle)
+        self.assertTrue(v_ok["is_valid"])
+        self.assertTrue(v_ok["checksum_matched"])
+
+        # 변조 탐지
+        bundle["data"]["patient_profile"]["name"] = "변조됨"
+        v_tampered = self.storage.verify_backup_json(bundle)
+        self.assertFalse(v_tampered["is_valid"])
+        self.assertFalse(v_tampered["checksum_matched"])
+
 
 if __name__ == "__main__":
     unittest.main()

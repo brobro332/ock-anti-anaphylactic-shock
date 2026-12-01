@@ -2,129 +2,226 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>아나필락시스 센티넬 (Anaphylaxis Sentinel)</title>
   <style>
     :root {
-      --bg-color: #f8fafc;
+      --bg-color: #f4f6f9;
       --card-bg: #ffffff;
       --text-main: #1e293b;
       --text-muted: #64748b;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --safe: #10b981;
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --border: #e2e8f0;
-      --purple: #8b5cf6;
-      --pink: #ec4899;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --safe: #059669;
+      --safe-soft: #ecfdf5;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --primary-soft: #eff6ff;
+      --border: #dbe2ea;
+      --purple: #6d28d9;
+      --pink: #be185d;
       --teal: #0f766e;
-      --sidebar-width: 260px;
-      --header-height: 68px;
+      --sidebar-width: 248px;
+      --header-height: 60px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background-color: var(--bg-color);
       color: var(--text-main);
       line-height: 1.5;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* ---------------- TOPBAR HEADER ---------------- */
+    svg.icon {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ---------------- TOPBAR HEADER (MENU LEFT, BRAND + BADGES RIGHT) ---------------- */
     header.app-header {
       height: var(--header-height);
       background: #ffffff;
       border-bottom: 1px solid var(--border);
-      padding: 0 24px;
+      padding: 0 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       position: sticky;
       top: 0;
       z-index: 1000;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .header-left {
-      display: flex;
-      align-items: center;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       gap: 12px;
     }
-    .header-left h1 {
-      font-size: 1.25rem;
-      font-weight: 800;
+
+    .header-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #ffffff;
       color: #0f172a;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mobile-menu-btn:hover { background: #f1f5f9; }
+
+    .role-switcher-container {
       display: flex;
       align-items: center;
       gap: 8px;
     }
-    .sub-title {
+    .role-switcher-label {
       font-size: 0.78rem;
-      font-weight: 500;
+      font-weight: 700;
       color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .role-switcher {
+      display: inline-flex;
       background: #f1f5f9;
-      padding: 2px 8px;
-      border-radius: 4px;
-      margin-left: 4px;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+    .role-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 6px 13px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .role-btn:hover { color: var(--text-main); }
+    .role-btn.active-patient {
+      background: #ffffff;
+      color: #be185d;
+      box-shadow: 0 1px 2px rgba(190, 24, 93, 0.12);
+      border-color: #fbcfe8;
+    }
+    .role-btn.active-caregiver {
+      background: #ffffff;
+      color: #1d4ed8;
+      box-shadow: 0 1px 2px rgba(29, 78, 216, 0.12);
+      border-color: #bfdbfe;
+    }
+    .role-btn.active-developer {
+      background: #ffffff;
+      color: #0f766e;
+      box-shadow: 0 1px 2px rgba(15, 118, 110, 0.12);
+      border-color: #99f6e4;
+    }
+
+    .header-brand-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
     }
     .header-badges {
       display: flex;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }
+    .header-brand-right h1 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+    .sub-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #f1f5f9;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
     .badge {
       display: inline-block;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 9999px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
+      white-space: nowrap;
     }
-    .badge-fdeia { background-color: #fee2e2; color: #b91c1c; }
-    .badge-asthma { background-color: #fef3c7; color: #b45309; }
+    .badge-fdeia { background-color: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .badge-asthma { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
     .badge-req {
       display: inline-block;
       background-color: #fee2e2;
       color: #b91c1c;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 800;
-      padding: 2px 7px;
+      padding: 1px 6px;
       border-radius: 4px;
       margin-left: 6px;
       border: 1px solid #fecaca;
-      vertical-align: middle;
     }
     .badge-opt {
       display: inline-block;
       background-color: #f1f5f9;
       color: #64748b;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 1px 6px;
       border-radius: 4px;
       margin-left: 6px;
       border: 1px solid #cbd5e1;
-      vertical-align: middle;
     }
+
     .chk-box {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 18px;
-      height: 18px;
-      border-radius: 4px;
+      width: 15px;
+      height: 15px;
+      border-radius: 3px;
       vertical-align: -2px;
-      margin: 0 4px 0 2px;
-      font-size: 0.78rem;
+      margin: 0 3px 0 1px;
+      font-size: 0.72rem;
       font-weight: 900;
       line-height: 1;
     }
     .chk-box.chk-checked {
-      background-color: #2563eb;
-      border: 1.5px solid #1d4ed8;
+      background-color: #1d4ed8;
+      border: 1.5px solid #1e40af;
       color: #ffffff;
-      box-shadow: 0 1px 2px rgba(37,99,235,0.25);
     }
     .chk-box.chk-unchecked {
       background-color: #ffffff;
@@ -132,69 +229,23 @@
       color: transparent;
     }
 
-    /* Role Switcher in Topbar (3 Roles: Patient, Caregiver, Developer) */
-    .role-switcher-container {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .role-switcher-label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-    .role-switcher {
-      display: inline-flex;
-      background: #f1f5f9;
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      gap: 4px;
-    }
-    .role-btn {
-      border: none;
-      background: transparent;
-      padding: 6px 14px;
-      border-radius: 7px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--text-muted);
-    }
-    .role-btn:hover {
-      color: var(--text-main);
-    }
-    .role-btn.active-patient {
-      background: #ffffff;
-      color: #be185d;
-      box-shadow: 0 1px 3px rgba(190, 24, 93, 0.15);
-      border: 1px solid #fbcfe8;
-    }
-    .role-btn.active-caregiver {
-      background: #ffffff;
-      color: #1d4ed8;
-      box-shadow: 0 1px 3px rgba(29, 78, 216, 0.15);
-      border: 1px solid #bfdbfe;
-    }
-    .role-btn.active-developer {
-      background: #ffffff;
-      color: #0f766e;
-      box-shadow: 0 1px 3px rgba(15, 118, 110, 0.15);
-      border: 1px solid #99f6e4;
-    }
-
     /* ---------------- MAIN LAYOUT: SIDEBAR + CONTENT ---------------- */
     .app-layout {
       display: flex;
       flex: 1;
       min-height: calc(100vh - var(--header-height));
+      position: relative;
     }
 
-    /* Sidebar */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 1090;
+    }
+    .sidebar-backdrop.open { display: block; }
+
     aside.app-sidebar {
       width: var(--sidebar-width);
       background: #ffffff;
@@ -206,54 +257,65 @@
       top: var(--header-height);
       height: calc(100vh - var(--header-height));
       overflow-y: auto;
+      z-index: 100;
     }
-    .sidebar-role-card {
-      padding: 16px;
-      margin: 14px 14px 10px 14px;
-      border-radius: 10px;
-      display: flex;
+    .sidebar-mobile-header {
+      display: none;
       align-items: center;
-      gap: 12px;
-      transition: all 0.3s;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
     }
-    .sidebar-role-card.patient {
-      background: #fdf2f8;
-      border: 1px solid #fbcfe8;
-    }
-    .sidebar-role-card.caregiver {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-    }
-    .sidebar-role-card.developer {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-    }
-    .role-avatar {
-      font-size: 1.6rem;
-      background: #ffffff;
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
+    .sidebar-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
-    .role-title {
-      font-size: 0.92rem;
+
+    .sidebar-role-card {
+      padding: 13px 14px;
+      margin: 12px 12px 8px 12px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sidebar-role-card.patient { background: #fdf2f8; border: 1px solid #fbcfe8; }
+    .sidebar-role-card.caregiver { background: #eff6ff; border: 1px solid #bfdbfe; }
+    .sidebar-role-card.developer { background: #f0fdf4; border: 1px solid #bbf7d0; }
+
+    .role-avatar {
+      font-size: 0.78rem;
       font-weight: 800;
+      background: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      flex-shrink: 0;
+      letter-spacing: -0.3px;
     }
+    .sidebar-role-card.patient .role-avatar { color: #9d174d; }
+    .sidebar-role-card.caregiver .role-avatar { color: #1e40af; }
+    .sidebar-role-card.developer .role-avatar { color: #047857; }
+    .role-title { font-size: 0.88rem; font-weight: 800; }
     .sidebar-role-card.patient .role-title { color: #9d174d; }
     .sidebar-role-card.caregiver .role-title { color: #1e40af; }
     .sidebar-role-card.developer .role-title { color: #047857; }
-    .role-desc {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      margin-top: 1px;
-    }
+    .role-desc { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; line-height: 1.3; }
 
     .sidebar-nav {
-      padding: 8px 12px;
+      padding: 6px 10px;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -262,41 +324,28 @@
     .nav-item {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 11px 14px;
+      gap: 9px;
+      padding: 10px 12px;
       border-radius: 8px;
       border: none;
       background: transparent;
       color: #334155;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
       text-align: left;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.14s ease;
       width: 100%;
     }
-    .nav-item:hover {
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-    .nav-item.active {
-      background: #e2e8f0;
-      color: #0f172a;
-      font-weight: 700;
-    }
-    .nav-icon {
-      font-size: 1.15rem;
-      line-height: 1;
-    }
-    .nav-label {
-      flex: 1;
-    }
+    .nav-item:hover { background: #f1f5f9; color: #0f172a; }
+    .nav-item.active { background: #e2e8f0; color: #0f172a; font-weight: 700; }
+    .nav-label { flex: 1; }
     .nav-badge {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       padding: 2px 7px;
       border-radius: 9999px;
       font-weight: 700;
-      background: #cbd5e1;
+      background: #e2e8f0;
       color: #334155;
     }
     .nav-badge.badge-safe { background: #d1fae5; color: #065f46; }
@@ -304,362 +353,441 @@
     .nav-badge.badge-warning { background: #fef3c7; color: #92400e; }
 
     .sidebar-footer {
-      padding: 14px 16px;
+      padding: 12px 14px;
       border-top: 1px solid var(--border);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
     }
     .status-dot {
       display: inline-block;
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      margin-right: 4px;
+      margin-right: 5px;
     }
     .status-dot.online { background-color: var(--safe); }
 
     /* Main Content Area */
     main.app-main {
       flex: 1;
-      padding: 24px;
-      max-width: 1120px;
-      overflow-y: auto;
+      padding: 20px 24px;
+      max-width: 1140px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* Mobile Bottom Tab Bar */
+    nav.mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      z-index: 950;
+      padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .mobile-bottom-nav-inner {
+      display: flex;
+      justify-content: space-around;
+      align-items: stretch;
+      gap: 2px;
+    }
+    .mobile-tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 2px;
+      border-radius: 8px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mobile-tab-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
     }
 
     /* Welcome / Mode Banners */
     .mode-welcome-banner {
-      padding: 12px 18px;
-      border-radius: 10px;
-      margin-bottom: 20px;
-      font-size: 0.9rem;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
       display: flex;
       align-items: center;
-      gap: 10px;
-      line-height: 1.45;
+      gap: 8px;
+      line-height: 1.4;
     }
-    .patient-banner {
-      background: #fdf2f8;
-      border-left: 5px solid var(--pink);
-      color: #831843;
-    }
-    .caregiver-banner {
-      background: #eff6ff;
-      border-left: 5px solid var(--primary);
-      color: #1e3a8a;
-    }
-    .developer-banner {
-      background: #f0fdf4;
-      border-left: 5px solid var(--safe);
-      color: #065f46;
-    }
+    .patient-banner { background: #fdf2f8; border-left: 4px solid var(--pink); color: #831843; }
+    .caregiver-banner { background: #eff6ff; border-left: 4px solid var(--primary); color: #1e3a8a; }
+    .developer-banner { background: #f0fdf4; border-left: 4px solid var(--safe); color: #065f46; }
 
     /* View Panes */
-    .view-pane {
-      display: none;
-      animation: fadeIn 0.2s ease-in-out;
-    }
-    .view-pane.active-view {
-      display: block;
-    }
+    .view-pane { display: none; animation: fadeIn 0.16s ease-in-out; }
+    .view-pane.active-view { display: block; }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
+      from { opacity: 0; transform: translateY(3px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
     /* Cards */
     .card {
       background: var(--card-bg);
-      border-radius: 12px;
-      padding: 22px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       border: 1px solid var(--border);
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .card h2 {
-      font-size: 1.18rem;
-      margin-bottom: 16px;
+      font-size: 1.06rem;
+      margin-bottom: 14px;
       color: #0f172a;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 2px solid var(--border);
-      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .card-title-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      flex-wrap: wrap;
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+    /* KPI Stat Boxes */
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
     }
+    .stat-label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); }
+    .stat-value { font-size: 1.28rem; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .stat-sub { font-size: 0.73rem; color: var(--text-muted); margin-top: 2px; }
 
     /* Form Inputs */
-    .form-group {
-      margin-bottom: 16px;
-    }
+    .form-group { margin-bottom: 14px; }
     label {
       display: flex;
       align-items: center;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       color: #334155;
+      flex-wrap: wrap;
     }
-    input[type="text"], input[type="time"], input[type="date"], select, textarea {
+    input[type="text"], input[type="time"], input[type="date"], input[type="number"], select, textarea {
       width: 100%;
-      padding: 10px 12px;
+      padding: 9px 11px;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 0.92rem;
+      border-radius: 7px;
+      font-size: 0.88rem;
       background-color: #f8fafc;
-      transition: all 0.2s;
+      color: var(--text-main);
+      transition: all 0.16s;
+      font-family: inherit;
     }
     input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--primary);
-      background-color: #fff;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+      background-color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
     }
-    textarea {
-      min-height: 120px;
-      resize: vertical;
-      line-height: 1.6;
-    }
+    textarea { min-height: 110px; resize: vertical; line-height: 1.55; }
 
     .btn {
       background-color: var(--primary);
       color: white;
       border: none;
-      padding: 11px 18px;
-      border-radius: 8px;
-      font-size: 0.92rem;
+      padding: 9px 15px;
+      border-radius: 7px;
+      font-size: 0.86rem;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: all 0.2s;
+      transition: all 0.16s;
+      text-decoration: none;
+      white-space: nowrap;
     }
     .btn:hover { background-color: var(--primary-dark); }
-    .btn-secondary { background-color: #64748b; }
-    .btn-secondary:hover { background-color: #475569; }
-    .btn-danger { background-color: var(--danger); }
-    .btn-danger:hover { background-color: #dc2626; }
-    .btn-ai {
-      background: linear-gradient(135deg, #8b5cf6, #ec4899);
-      color: white;
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary { background-color: #475569; }
+    .btn-secondary:hover { background-color: #334155; }
+    .btn-outline {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
     }
+    .btn-outline:hover { background: #f1f5f9; color: #0f172a; }
+    .btn-danger { background-color: var(--danger); }
+    .btn-danger:hover { background-color: #b91c1c; }
+    .btn-safe { background-color: var(--safe); }
+    .btn-safe:hover { background-color: #047857; }
+    .btn-ai { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; }
     .btn-ai:hover { opacity: 0.92; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 6px; }
 
     /* Timer Styles */
     .timer-display {
       text-align: center;
-      padding: 24px 16px;
-      border-radius: 14px;
-      margin-bottom: 18px;
-      transition: all 0.3s ease;
+      padding: 20px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      transition: all 0.25s ease;
     }
     .timer-danger { background-color: #fff1f2; border: 2px solid var(--danger); color: #9f1239; }
     .timer-caution { background-color: #fffbeb; border: 2px solid var(--warning); color: #92400e; }
     .timer-safe { background-color: #ecfdf5; border: 2px solid var(--safe); color: #065f46; }
     .timer-stopped { background-color: #f8fafc; border: 2px dashed #cbd5e1; color: #64748b; }
 
+    .timer-zone { font-size: 0.95rem; font-weight: 800; letter-spacing: 0.3px; }
     .timer-clock {
-      font-size: 3rem;
+      font-size: 2.85rem;
       font-weight: 800;
       letter-spacing: -1px;
-      margin: 8px 0;
+      margin: 6px 0;
       font-variant-numeric: tabular-nums;
+      line-height: 1.1;
     }
-    .timer-zone {
-      font-size: 1.1rem;
-      font-weight: 800;
-      letter-spacing: 0.5px;
+    .timer-target-strip {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      border-radius: 8px;
+      padding: 7px 14px;
+      margin: 8px auto 6px;
+      font-size: 0.83rem;
+      color: #0f172a;
     }
-    .timer-desc {
-      font-size: 0.95rem;
+    .timer-target-item strong { color: #0f172a; }
+    .timer-progress-wrap {
+      max-width: 460px;
+      margin: 10px auto 6px;
+    }
+    .timer-progress-bar {
+      height: 8px;
+      background: rgba(15, 23, 42, 0.1);
+      border-radius: 9999px;
+      overflow: hidden;
+      position: relative;
+    }
+    .timer-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: currentColor;
+      transition: width 0.4s ease;
+    }
+    .timer-progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
       margin-top: 4px;
+      opacity: 0.85;
       font-weight: 600;
     }
-    .timer-meal-badge {
+    .timer-desc { font-size: 0.88rem; margin-top: 4px; font-weight: 600; }
+    .timer-meal-row {
       margin-top: 10px;
-      background: rgba(255, 255, 255, 0.9);
-      padding: 5px 12px;
-      border-radius: 9999px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-      display: inline-block;
-    }
-
-    .slider-container {
       display: flex;
       align-items: center;
-      gap: 14px;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .slider-container input[type="range"] {
-      flex: 1;
-      height: 6px;
-      border-radius: 3px;
-      background: #cbd5e1;
+    .timer-meal-badge {
+      background: rgba(255, 255, 255, 0.92);
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      color: #0f172a;
     }
-    .slider-val {
-      font-weight: 800;
-      font-size: 1.05rem;
-      color: var(--primary);
-      width: 65px;
-      text-align: right;
+
+    /* Quick Meal Chips */
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
     }
+    .chip-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .chip-btn:hover { background: #e2e8f0; border-color: #94a3b8; color: #0f172a; }
+
+    /* Inline Active Meal Edit Panel */
+    .inline-edit-panel {
+      background: #f8fafc;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .slider-container { display: flex; align-items: center; gap: 12px; }
+    .slider-container input[type="range"] { flex: 1; height: 6px; border-radius: 3px; background: #cbd5e1; }
+    .slider-val { font-weight: 800; font-size: 0.95rem; color: var(--primary); width: 62px; text-align: right; }
 
     /* Condition Buttons */
     .condition-group {
       background: #f8fafc;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 14px;
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
     }
     .condition-title {
       font-weight: 800;
-      font-size: 0.94rem;
-      margin-bottom: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
-    .btn-toggle-group {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .btn-toggle-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .btn-toggle {
       flex: 1;
-      min-width: 80px;
-      padding: 9px 8px;
+      min-width: 78px;
+      padding: 8px 6px;
       border: 1px solid var(--border);
       background: white;
-      border-radius: 8px;
-      font-size: 0.84rem;
+      border-radius: 7px;
+      font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
       color: #475569;
-      transition: all 0.15s;
+      transition: all 0.14s;
       text-align: center;
     }
     .btn-toggle:hover { background-color: #f1f5f9; }
-    .btn-toggle.active {
-      background-color: #dbeafe;
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-    .btn-toggle.active-danger {
-      background-color: #fee2e2;
-      border-color: var(--danger);
-      color: var(--danger);
-    }
+    .btn-toggle.active { background-color: #dbeafe; border-color: var(--primary); color: var(--primary); }
+    .btn-toggle.active-danger { background-color: #fee2e2; border-color: var(--danger); color: var(--danger); }
 
     .switch-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 12px;
+      padding: 8px 11px;
       background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      margin-bottom: 8px;
-      font-size: 0.88rem;
+      border-radius: 7px;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
       cursor: pointer;
     }
-    .switch-label input {
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    }
+    .switch-label input { width: 17px; height: 17px; cursor: pointer; }
 
     /* Tooltips */
-    .has-tooltip {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      cursor: help;
-    }
+    .has-tooltip { position: relative; display: inline-flex; align-items: center; cursor: help; }
     .tooltip-icon {
       display: inline-flex;
       justify-content: center;
       align-items: center;
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       background: #f1f5f9;
       color: #64748b;
       border-radius: 50%;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 800;
-      margin-left: 6px;
+      margin-left: 5px;
       border: 1px solid #cbd5e1;
-      vertical-align: middle;
-      transition: all 0.2s;
     }
-    .has-tooltip:hover .tooltip-icon {
-      background: var(--primary);
-      color: white;
-      border-color: var(--primary);
-    }
+    .has-tooltip:hover .tooltip-icon { background: var(--primary); color: white; border-color: var(--primary); }
     .tooltip-content {
       visibility: hidden;
       opacity: 0;
-      width: 290px;
+      width: 270px;
       background-color: #0f172a;
       color: #fff;
       text-align: left;
-      border-radius: 8px;
-      padding: 10px 14px;
+      border-radius: 7px;
+      padding: 9px 12px;
       position: absolute;
       z-index: 2000;
       bottom: 125%;
       left: 50%;
       transform: translateX(-50%);
-      transition: opacity 0.2s, visibility 0.2s;
-      font-size: 0.82rem;
+      transition: opacity 0.18s;
+      font-size: 0.78rem;
       font-weight: normal;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      line-height: 1.45;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
       pointer-events: none;
     }
-    .has-tooltip:hover .tooltip-content {
-      visibility: visible;
-      opacity: 1;
-    }
+    .has-tooltip:hover .tooltip-content { visibility: visible; opacity: 1; }
 
-    /* History Table */
+    /* Tables */
     .table-container {
-      max-height: 240px;
-      overflow-y: auto;
-      margin-top: 12px;
+      max-height: 320px;
+      overflow: auto;
+      margin-top: 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fff;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-    }
-    th, td {
-      padding: 9px 12px;
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    table.data-table th, table.data-table td {
+      padding: 8px 10px;
       text-align: left;
       border-bottom: 1px solid var(--border);
+      vertical-align: middle;
     }
-    th {
+    table.data-table th {
       background: #f1f5f9;
-      color: #475569;
+      color: #334155;
       position: sticky;
       top: 0;
       font-weight: 700;
+      white-space: nowrap;
+      z-index: 1;
     }
+    .btn-sm-edit {
+      background: #dbeafe;
+      color: #1e40af;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-right: 4px;
+    }
+    .btn-sm-edit:hover { background: #bfdbfe; }
     .btn-sm-del {
       background: #fee2e2;
       color: #991b1b;
@@ -667,379 +795,411 @@
       padding: 4px 8px;
       border-radius: 4px;
       cursor: pointer;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
     }
     .btn-sm-del:hover { background: #fecaca; }
 
-    /* Episode Cards */
-    .episode-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
-    }
-    .episode-card {
-      border: 2px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      background: #f8fafc;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .episode-card:hover {
-      border-color: var(--primary);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(0,0,0,0.06);
-    }
-    .episode-card.selected {
-      border-color: var(--primary);
-      background: #eff6ff;
-      box-shadow: 0 0 0 2px var(--primary);
-    }
-    .episode-card-header {
+    /* Horizontal Bar Chart (Meal Analytics) */
+    .bar-row { margin-bottom: 8px; }
+    .bar-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-    .episode-date {
-      font-weight: 800;
-      font-size: 0.98rem;
-      color: #0f172a;
-    }
-    .episode-time {
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-    .episode-triggers {
-      font-size: 0.86rem;
+      font-size: 0.8rem;
+      font-weight: 600;
       color: #334155;
-      margin-bottom: 10px;
-      line-height: 1.4;
+      margin-bottom: 3px;
     }
-    .episode-badges {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .bar-track { height: 9px; background: #e2e8f0; border-radius: 9999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 9999px; transition: width 0.3s ease; }
+    .bar-fill.danger { background: var(--danger); }
+    .bar-fill.warning { background: var(--warning); }
+    .bar-fill.safe { background: var(--safe); }
+
+    /* Pills */
     .pill {
-      font-size: 0.75rem;
-      padding: 3px 8px;
+      font-size: 0.72rem;
+      padding: 2px 7px;
       border-radius: 9999px;
       font-weight: 700;
       display: inline-block;
+      white-space: nowrap;
     }
     .pill-danger { background: #fee2e2; color: #991b1b; }
     .pill-warning { background: #fef3c7; color: #92400e; }
     .pill-safe { background: #d1fae5; color: #065f46; }
+    .pill-neutral { background: #e2e8f0; color: #334155; }
+    .pill-info { background: #dbeafe; color: #1e40af; }
 
-    /* Emergency Guide Styles */
-    .emergency-grid {
+    /* Episode Cards */
+    .episode-list {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-top: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
     }
-    @media (max-width: 768px) {
-      .emergency-grid { grid-template-columns: 1fr; }
+    .episode-card {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 13px;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.16s;
     }
+    .episode-card:hover { border-color: var(--primary); background: #ffffff; }
+    .episode-card.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .episode-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .episode-date { font-weight: 800; font-size: 0.9rem; color: #0f172a; }
+    .episode-time { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .episode-triggers { font-size: 0.8rem; color: #334155; margin-bottom: 7px; line-height: 1.35; }
+    .episode-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    /* Report Mode Switcher */
+    .segmented-tabs {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 8px;
+      gap: 3px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .seg-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Emergency Guide */
+    .emergency-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
     .emergency-step-card {
       background: #fff;
-      border: 2px solid #fee2e2;
-      border-radius: 12px;
-      padding: 18px;
-      box-shadow: 0 2px 4px rgba(239, 68, 68, 0.06);
+      border: 1.5px solid #fecaca;
+      border-radius: 9px;
+      padding: 14px;
     }
     .step-number {
-      display: inline-block;
-      width: 28px;
-      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
       background: var(--danger);
       color: white;
       border-radius: 50%;
-      text-align: center;
-      line-height: 28px;
-      font-weight: 800;
-      margin-bottom: 8px;
-    }
-    .script-box {
-      background: #fff;
-      border: 1px dashed #cbd5e1;
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 0.88rem;
-      line-height: 1.6;
-      color: #1e293b;
-      margin-top: 8px;
-      font-weight: 500;
-    }
-
-    /* ---------------- BEAUTIFUL HOSPITAL-GRADE CLINICAL REPORT STYLES ---------------- */
-    .med-report-card {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 14px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-      padding: 32px 36px;
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
-      color: #1e293b;
-      line-height: 1.65;
-    }
-    .med-report-header {
-      border-bottom: 3px double #0284c7;
-      padding-bottom: 16px;
-      margin-bottom: 24px;
-    }
-    .med-report-emblem {
-      display: inline-block;
-      background: #e0f2fe;
-      color: #0369a1;
-      padding: 4px 12px;
-      border-radius: 6px;
       font-size: 0.8rem;
       font-weight: 800;
-      letter-spacing: 0.5px;
-      margin-bottom: 8px;
+      margin-right: 6px;
+    }
+    .script-box {
+      background: #ffffff;
+      border: 1px dashed #94a3b8;
+      border-radius: 7px;
+      padding: 11px 13px;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #0f172a;
+      margin-top: 6px;
+    }
+
+    /* ---------------- COMPACT FORMAL CLINICAL DOCUMENT (SINGLE-SCREEN & A4 PAPER) ---------------- */
+    .med-report-card {
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      padding: 16px 20px;
+      color: #0f172a;
+      font-size: 12.5px;
+      line-height: 1.42;
+    }
+    .med-report-header {
+      border-bottom: 2px solid #1e293b;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .med-report-emblem {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #1e3a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 2px;
     }
     .med-report-title {
-      font-size: 1.45rem;
+      font-size: 15.5px;
       font-weight: 800;
       color: #0f172a;
-      line-height: 1.35;
+      line-height: 1.25;
+    }
+    .med-report-meta-stamp {
+      font-size: 11px;
+      color: #475569;
+      text-align: right;
+      white-space: nowrap;
     }
     .med-doctor-notice {
       background: #f8fafc;
-      border: 1px solid #bfdbfe;
-      border-left: 5px solid #2563eb;
-      border-radius: 8px;
-      padding: 14px 18px;
-      margin-bottom: 24px;
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      font-size: 0.88rem;
-      color: #1e3a8a;
-      line-height: 1.55;
-    }
-    .med-doctor-notice .notice-icon {
-      font-size: 1.4rem;
-      line-height: 1;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #1e40af;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      color: #1e293b;
+      line-height: 1.4;
     }
     .med-h2 {
-      font-size: 1.15rem;
+      font-size: 13px;
       font-weight: 800;
       color: #0f172a;
-      margin: 24px 0 12px 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border-left: 4px solid #0284c7;
-      padding-left: 10px;
+      margin: 11px 0 5px 0;
+      padding: 3px 8px;
+      background: #f1f5f9;
+      border-left: 3px solid #1e293b;
+      border-bottom: 1px solid #cbd5e1;
     }
     .med-h3 {
-      font-size: 1rem;
+      font-size: 12px;
       font-weight: 700;
       color: #334155;
-      margin: 16px 0 8px 0;
+      margin: 8px 0 4px 0;
     }
-    .med-info-row {
-      display: flex;
-      padding: 8px 12px;
+    /* Formal 2-Column Bordered Clinical Metadata Table */
+    .med-meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 4px 0 8px 0;
+      border: 1px solid #94a3b8;
+      font-size: 12px;
+    }
+    .med-meta-table th {
       background: #f8fafc;
-      border-radius: 6px;
-      margin-bottom: 6px;
-      font-size: 0.88rem;
-      align-items: center;
-    }
-    .med-info-key {
-      width: 170px;
-      font-weight: 700;
-      color: #475569;
-      flex-shrink: 0;
-    }
-    .med-info-val {
-      color: #0f172a;
-      flex: 1;
-    }
-    .med-bullet {
-      font-size: 0.88rem;
-      padding: 4px 0;
       color: #334155;
-    }
-    .med-divider {
-      height: 1px;
-      background: #e2e8f0;
-      margin: 22px 0;
-    }
-    .report-table-wrapper {
-      margin: 14px 0 20px 0;
+      font-weight: 700;
+      text-align: left;
+      padding: 4px 8px;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      width: 16%;
+      white-space: nowrap;
+    }
+    .med-meta-table td {
+      padding: 4px 8px;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      width: 34%;
+    }
+    .med-bullet { font-size: 12px; padding: 2px 0; color: #1e293b; }
+    .med-ol { margin: 4px 0 6px 18px; padding: 0; font-size: 12px; }
+    .med-ol li { margin-bottom: 3px; }
+    .med-divider { height: 1px; background: #cbd5e1; margin: 8px 0; }
+    .report-table-wrapper {
+      margin: 5px 0 8px 0;
+      border: 1px solid #94a3b8;
       overflow-x: auto;
     }
     .med-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.86rem;
+      font-size: 12px;
+      table-layout: auto;
     }
     .med-table th {
       background: #f1f5f9;
-      color: #1e293b;
-      padding: 10px 14px;
+      color: #0f172a;
+      padding: 5px 8px;
       font-weight: 800;
-      border-bottom: 2px solid #cbd5e1;
+      border: 1px solid #cbd5e1;
       text-align: left;
+      white-space: nowrap;
     }
     .med-table td {
-      padding: 10px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      color: #334155;
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      color: #1e293b;
+      vertical-align: top;
+      word-break: keep-all;
     }
-    .med-table tr:last-child td { border-bottom: none; }
-    .med-table tr:hover td { background-color: #f8fafc; }
+    .med-table tr:nth-child(even) td { background-color: #fafbfc; }
+    .med-badge-inline {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .med-badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .med-badge-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .med-badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
 
-    /* Responsive */
+    /* ---------------- RESPONSIVE / MOBILE UX (<= 900px) ---------------- */
     @media (max-width: 900px) {
-      aside.app-sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-      }
-      .app-layout {
-        flex-direction: column;
-      }
-      .sidebar-nav {
-        flex-direction: row;
-        overflow-x: auto;
-        padding: 8px;
-      }
-      .nav-item {
-        white-space: nowrap;
-        padding: 8px 12px;
-      }
-      .grid-2 {
-        grid-template-columns: 1fr;
-      }
       header.app-header {
-        height: auto;
-        padding: 12px 16px;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 10px;
+        height: 56px;
+        padding: 0 12px;
       }
-      .role-switcher-container {
-        width: 100%;
-        justify-content: space-between;
+      .mobile-menu-btn { display: inline-flex; }
+      .role-switcher-label, .sub-title, .header-badges { display: none; }
+      .role-btn { padding: 5px 9px; font-size: 0.78rem; }
+      .header-brand-right h1 { font-size: 0.92rem; }
+
+      aside.app-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        height: 100vh;
+        width: 270px;
+        z-index: 1100;
+        transform: translateX(-100%);
+        transition: transform 0.22s ease;
+        box-shadow: 4px 0 20px rgba(15, 23, 42, 0.18);
       }
-      .role-switcher {
-        width: 100%;
+      aside.app-sidebar.mobile-open { transform: translateX(0); }
+      .sidebar-mobile-header { display: flex; }
+
+      nav.mobile-bottom-nav { display: block; }
+
+      main.app-main {
+        padding: 12px 12px calc(76px + env(safe-area-inset-bottom));
       }
-      .role-btn {
-        flex: 1;
-        justify-content: center;
-        padding: 6px 8px;
-        font-size: 0.8rem;
-      }
-      .med-report-card { padding: 20px; }
-      .med-info-row { flex-direction: column; align-items: flex-start; }
-      .med-info-key { width: 100%; margin-bottom: 2px; }
+      .card { padding: 14px; margin-bottom: 12px; }
+      .grid-2, .grid-3, .emergency-grid { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .timer-clock { font-size: 2.3rem; }
+      .med-report-card { padding: 12px; font-size: 12px; }
+      .med-meta-table th, .med-meta-table td { display: block; width: 100%; }
+      .med-meta-table th { border-bottom: none; padding-bottom: 2px; }
+      .med-meta-table td { border-top: none; padding-top: 2px; }
+      .tooltip-content { width: 220px; left: auto; right: 0; transform: none; }
     }
   </style>
 </head>
 <body>
 
-<!-- TOPBAR HEADER -->
+<!-- TOPBAR HEADER: LEFT = ROLE MENU, RIGHT = TITLE + DIAGNOSIS BADGES -->
 <header class="app-header">
-  <div class="header-left">
-    <h1>
-      🛡️ 아나필락시스 센티넬
-      <span class="sub-title">Medical SafeGuard</span>
-    </h1>
+  <div class="header-nav-left">
+    <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="메뉴 열기">
+      <svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="role-switcher-container">
+      <span class="role-switcher-label">모드</span>
+      <div class="role-switcher">
+        <button id="roleBtnPatient" class="role-btn active-patient" onclick="switchRole('patient')">환자</button>
+        <button id="roleBtnCaregiver" class="role-btn" onclick="switchRole('caregiver')">보호자</button>
+        <button id="roleBtnDeveloper" class="role-btn" onclick="switchRole('developer')">개발자</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-brand-right">
     <div class="header-badges">
       <span class="badge badge-fdeia">FDEIA 확진</span>
       <span class="badge badge-asthma">천식 확진</span>
     </div>
-  </div>
-
-  <!-- Role Switcher (3 Roles: Patient, Caregiver, Developer) -->
-  <div class="role-switcher-container">
-    <span class="role-switcher-label">사용자 모드:</span>
-    <div class="role-switcher">
-      <button id="roleBtnPatient" class="role-btn active-patient" onclick="switchRole('patient')">
-        👩 환자 (당사자)
-      </button>
-      <button id="roleBtnCaregiver" class="role-btn" onclick="switchRole('caregiver')">
-        🛡️ 보호자 (전담 케어)
-      </button>
-      <button id="roleBtnDeveloper" class="role-btn" onclick="switchRole('developer')">
-        💻 개발자 (시스템)
-      </button>
-    </div>
+    <h1>
+      아나필락시스 센티넬
+      <span class="sub-title">Medical SafeGuard</span>
+    </h1>
   </div>
 </header>
 
-<!-- MAIN APP LAYOUT (SIDEBAR + MAIN CONTENT) -->
+<div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+
+<!-- MAIN APP LAYOUT -->
 <div class="app-layout">
   <!-- SIDEBAR NAVIGATION -->
-  <aside class="app-sidebar">
-    <!-- Role Context Banner in Sidebar -->
+  <aside id="appSidebar" class="app-sidebar">
+    <div class="sidebar-mobile-header">
+      <div>
+        <strong style="font-size: 0.92rem; color: #0f172a;">아나필락시스 센티넬</strong>
+        <div style="display: flex; gap: 4px; margin-top: 4px;">
+          <span class="badge badge-fdeia">FDEIA 확진</span>
+          <span class="badge badge-asthma">천식 확진</span>
+        </div>
+      </div>
+      <button type="button" class="sidebar-close-btn" onclick="closeMobileSidebar()" aria-label="메뉴 닫기">
+        <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
     <div id="sidebarRoleBanner" class="sidebar-role-card patient">
-      <div id="roleAvatar" class="role-avatar">👩</div>
+      <div id="roleAvatar" class="role-avatar">PT</div>
       <div>
         <div id="roleTitle" class="role-title">환자 모드 (당사자)</div>
-        <div id="roleDesc" class="role-desc">식후 타이머 & 컨디션 체크 & 카톡 메모</div>
+        <div id="roleDesc" class="role-desc">식후 타이머, 식단 분석, 컨디션 체크</div>
       </div>
     </div>
 
-    <!-- Functional Navigation (Filtered by Role) -->
     <nav class="sidebar-nav">
-      <!-- 1. 환자 전용 메뉴 (4개) -->
+      <!-- 1. 환자 전용 메뉴 (5개) -->
       <button class="nav-item active" data-role="patient" data-tab="timer" onclick="switchTab('timer')">
-        <span class="nav-icon">⏱️</span>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
         <span class="nav-label">식후 안전 타이머</span>
         <span id="navTimerBadge" class="nav-badge badge-safe">SAFE</span>
       </button>
 
+      <button class="nav-item" data-role="patient" data-tab="meals" onclick="switchTab('meals')">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
+        <span class="nav-label">식단 기록 및 분석</span>
+        <span id="navMealsBadge" class="nav-badge">0</span>
+      </button>
+
       <button class="nav-item" data-role="patient" data-tab="condition" onclick="switchTab('condition')">
-        <span class="nav-icon">🩺</span>
-        <span class="nav-label">일일 컨디션 체크</span>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span class="nav-label">일일 컨디션 트래커</span>
         <span id="navConditionBadge" class="nav-badge">안정</span>
       </button>
 
       <button class="nav-item" data-role="patient" data-tab="emergency" onclick="switchTab('emergency')">
-        <span class="nav-icon">🚨</span>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         <span class="nav-label">골든타임 응급 가이드</span>
         <span class="nav-badge badge-danger">SOS</span>
       </button>
 
       <button class="nav-item" data-role="patient" data-tab="memo" onclick="switchTab('memo')">
-        <span class="nav-icon">📝</span>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
         <span class="nav-label">카톡 메모 AI 기록기</span>
       </button>
 
-      <!-- 2. 보호자 전용 메뉴 (1개) -->
+      <!-- 2. 보호자 전용 메뉴 -->
       <button class="nav-item" data-role="caregiver" data-tab="report" onclick="switchTab('report')" style="display: none;">
-        <span class="nav-icon">📊</span>
-        <span class="nav-label">의사용 진료 보고서 & 에피소드 관리</span>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span class="nav-label">의사용 진료 보고서</span>
         <span class="nav-badge">A4</span>
       </button>
 
-      <!-- 3. 개발자 전용 메뉴 (1개) -->
+      <!-- 3. 개발자 전용 메뉴 -->
       <button class="nav-item" data-role="developer" data-tab="system" onclick="switchTab('system')" style="display: none;">
-        <span class="nav-icon">⚙️</span>
-        <span class="nav-label">데이터 관리 & 백업</span>
+        <svg class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        <span class="nav-label">데이터 백업 및 검증</span>
         <span class="nav-badge">DB</span>
       </button>
     </nav>
 
-    <!-- Sidebar Footer -->
     <div class="sidebar-footer">
-      <div style="margin-bottom: 4px;">
+      <div style="margin-bottom: 3px;">
         <span class="status-dot online"></span>
-        <strong style="color: #0f172a;">포트 3003</strong> 정상 가동 중
+        <strong style="color: #0f172a;">로컬 서버</strong> 정상 가동 중
       </div>
       <div>SQLite 로컬 DB 자동 동기화</div>
     </div>
@@ -1047,44 +1207,97 @@
 
   <!-- MAIN CONTENT AREA -->
   <main class="app-main">
-    <!-- Welcome Banner by Role -->
+    <!-- Role Welcome Banners -->
     <div id="patientWelcomeBanner" class="mode-welcome-banner patient-banner">
-      🌸 <strong>환자 당사자 모드:</strong> 오늘도 건강하고 안전한 하루 보내세요! 식사 후 운동(춤)하기 전 꼭 안전 타이머를 확인하세요.
+      <strong>환자 당사자 모드:</strong> 식사 후 운동(춤) 전 안전 타이머와 목표 완료 시각을 확인하고, 식단과 컨디션을 기록합니다.
     </div>
     <div id="caregiverWelcomeBanner" class="mode-welcome-banner caregiver-banner" style="display: none;">
-      🛡️ <strong>보호자 전담 케어 모드:</strong> 여자친구분의 식후 소화 위험 윈도우와 병원 제출용 의학 보고서를 총괄 관리합니다.
+      <strong>보호자 전담 케어 모드:</strong> 외래 진료용 추이 종합 보고서(1장 요약)와 일자별 발생 기록을 관리합니다.
     </div>
     <div id="developerWelcomeBanner" class="mode-welcome-banner developer-banner" style="display: none;">
-      💻 <strong>개발자 / 시스템 관리자 모드:</strong> SQLite 로컬 데이터베이스 상태 점검 및 마크다운 원본 1초 재해 복구를 수행합니다.
+      <strong>개발자 시스템 모드:</strong> SQLite 무결성 검증, JSON/DB 백업 생성 및 다운로드, 복원 작업을 수행합니다.
     </div>
 
+    <!-- ========================================================================= -->
     <!-- VIEW 1: 식후 운동 안전 타이머 (환자 모드) -->
+    <!-- ========================================================================= -->
     <section id="view-timer" class="view-pane active-view">
       <div class="card">
         <h2>
           <div class="card-title-left">
-            <span>⏱️ 식후 운동 안전 타이머 (FDEIA 위험 윈도우)</span>
+            <span>식후 운동 안전 타이머 (FDEIA 위험 윈도우)</span>
             <span class="has-tooltip">
               <span class="tooltip-icon">?</span>
               <span class="tooltip-content">
-                <strong>💡 왜 4시간인가요?</strong><br>
-                음식을 먹고 소화가 덜 된 상태(최소 2~4시간)에서 춤이나 유산소 운동을 하면, 위장관 혈관이 열리면서 알레르겐이 혈액으로 급격히 쏟아져 나와 쇼크가 발생합니다.
+                <strong>왜 4시간인가요?</strong><br>
+                음식 섭취 후 소화가 덜 된 상태(2~4시간)에서 춤이나 유산소 운동을 하면 위장관 혈류가 증가해 알레르겐 흡수가 급격히 빨라져 쇼크를 유발할 수 있습니다.
               </span>
             </span>
           </div>
-          <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">새로고침해도 자동 유지</span>
+          <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">새로고침 시 자동 유지</span>
         </h2>
 
-        <!-- Timer Clock Display -->
+        <!-- Timer Display with Remaining Time + Target Completion Time + Progress Bar -->
         <div id="timerCard" class="timer-display timer-safe">
-          <div id="timerZone" class="timer-zone">안전 구간</div>
+          <div id="timerZone" class="timer-zone">안전 구간 (SAFE)</div>
           <div id="timerClock" class="timer-clock">00:00:00</div>
+
+          <div id="timerTargetStrip" class="timer-target-strip">
+            <span class="timer-target-item">식사 종료: <strong id="timerMealStartLabel">--:--</strong></span>
+            <span class="timer-target-item">극위험 종료(+2h): <strong id="timerDangerEndLabel">--:--</strong></span>
+            <span class="timer-target-item">목표 안전 시각: <strong id="timerTargetEndLabel" style="color: var(--primary);">--:--</strong></span>
+            <span class="timer-target-item">총 적용 시간: <strong id="timerTotalHoursLabel">4.0시간</strong></span>
+          </div>
+
+          <div class="timer-progress-wrap">
+            <div class="timer-progress-bar">
+              <div id="timerProgressFill" class="timer-progress-fill"></div>
+            </div>
+            <div class="timer-progress-labels">
+              <span>식사 종료</span>
+              <span>2시간 (극위험 종료)</span>
+              <span id="timerProgressEndLabel">목표 완료</span>
+            </div>
+          </div>
+
           <div id="timerDesc" class="timer-desc">소화 완료. 정상 활동 가능</div>
-          <div id="timerMealInfo" class="timer-meal-badge" style="display: none;"></div>
+
+          <div class="timer-meal-row" id="timerMealRow" style="display: none;">
+            <span id="timerMealInfo" class="timer-meal-badge"></span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openActiveMealEdit()">식단 수정</button>
+          </div>
         </div>
 
-        <div id="allergenAlert" class="alert-banner" style="display: none; background: #fff1f2; border-left: 4px solid var(--danger); padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 0.88rem; color: #9f1239;">
-          ⚠️ <strong>고위험 알레르겐 감지!</strong> 밀가루/갑각류 섭취 시 안전 시간을 1시간 더 연장하는 것을 권장합니다.
+        <!-- Inline Active Meal Editor (Requirement #1) -->
+        <div id="activeMealEditPanel" class="inline-edit-panel" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <strong style="font-size: 0.86rem; color: var(--primary);">현재 진행 중인 타이머 식단 정보 수정</strong>
+            <span style="font-size: 0.76rem; color: var(--text-muted);">새 이력을 중복 생성하지 않고 현재 타이머와 연결된 식단 기록만 수정합니다.</span>
+          </div>
+          <div class="grid-2" style="gap: 10px; margin-bottom: 10px;">
+            <div style="display: flex; gap: 8px;">
+              <select id="editActiveMealType" style="width: 115px;">
+                <option value="아침">아침</option>
+                <option value="점심">점심</option>
+                <option value="저녁">저녁</option>
+                <option value="간식/야식">간식/야식</option>
+              </select>
+              <input type="text" id="editActiveMealDesc" placeholder="섭취한 식단 메뉴를 입력하세요">
+            </div>
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+              <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveAlgWheat" style="margin-right: 4px;">밀가루</label>
+              <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveAlgShrimp" style="margin-right: 4px;">새우/갑각류</label>
+              <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveAlgEgg" style="margin-right: 4px;">계란</label>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; justify-content: flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeActiveMealEdit()">취소</button>
+            <button type="button" class="btn btn-safe btn-sm" onclick="saveActiveMealEdit()">식단 수정 반영</button>
+          </div>
+        </div>
+
+        <div id="allergenAlert" style="display: none; background: #fff1f2; border-left: 4px solid var(--danger); padding: 9px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 0.84rem; color: #9f1239;">
+          <strong>[주의] 고위험 알레르겐 감지:</strong> 밀가루/갑각류/계란 섭취 시 안전 시간이 자동으로 1시간 연장됩니다.
         </div>
 
         <div class="grid-2">
@@ -1094,21 +1307,19 @@
               <label>
                 <span>식단 정보 (끼니 및 섭취 메뉴)</span>
                 <span class="badge-opt">선택</span>
-                <span class="has-tooltip">
-                  <span class="tooltip-icon">?</span>
-                  <span class="tooltip-content">
-                    아침, 점심, 저녁 중 어떤 끼니였는지와 메뉴를 적어두면 향후 어떤 음식에서 쇼크 위험이 높았는지 정밀 분석할 수 있습니다.
-                  </span>
-                </span>
               </label>
               <div style="display: flex; gap: 8px;">
-                <select id="mealTypeSelect" style="width: 120px;" onchange="saveTimerToLocalStorage(); updateMealBadge();">
-                  <option value="아침">🌅 아침</option>
-                  <option value="점심">☀️ 점심</option>
-                  <option value="저녁" selected>🌙 저녁</option>
-                  <option value="간식/야식">🍿 간식/야식</option>
+                <select id="mealTypeSelect" style="width: 115px;" onchange="saveTimerToLocalStorage(); updateMealBadge();">
+                  <option value="아침">아침</option>
+                  <option value="점심">점심</option>
+                  <option value="저녁" selected>저녁</option>
+                  <option value="간식/야식">간식/야식</option>
                 </select>
-                <input type="text" id="mealDescInput" placeholder="식단 메뉴 (선택사항 - 예: 버거킹 치킨버거 세트, 감자튀김)" onchange="saveTimerToLocalStorage(); updateMealBadge();">
+                <input type="text" id="mealDescInput" placeholder="예: 치킨버거 세트, 감자튀김" onchange="saveTimerToLocalStorage(); updateMealBadge();">
+              </div>
+              <div id="quickMealChipsArea" style="display: none; margin-top: 6px;">
+                <span style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">자주 먹은 식단 빠른 선택:</span>
+                <div id="quickMealChips" class="chip-group"></div>
               </div>
             </div>
 
@@ -1116,16 +1327,10 @@
               <label>
                 <span>식사 종료 시각</span>
                 <span class="badge-req">필수</span>
-                <span class="has-tooltip">
-                  <span class="tooltip-icon">?</span>
-                  <span class="tooltip-content">
-                    소화 안전 시간을 계산하기 위한 필수 입력값입니다. 지금 식사를 마쳤다면 [방금 식사함] 버튼을 누르세요.
-                  </span>
-                </span>
               </label>
               <div style="display: flex; gap: 8px;">
                 <input type="time" id="mealTimeInput" value="20:00" onchange="onMealTimeChange()">
-                <button type="button" class="btn" style="width: auto; padding: 8px 12px; white-space: nowrap;" onclick="setNowMeal()">방금 식사함</button>
+                <button type="button" class="btn" style="padding: 8px 12px;" onclick="setNowMeal()">방금 식사함</button>
               </div>
             </div>
           </div>
@@ -1136,12 +1341,6 @@
               <label>
                 <span>식후 안전 시간 설정</span>
                 <span class="badge-req">필수 (기본 4.0h)</span>
-                <span class="has-tooltip">
-                  <span class="tooltip-icon">?</span>
-                  <span class="tooltip-content">
-                    음식 섭취 후 운동(유산소/춤)이 가능한 기준 안전 시간입니다. 소화 속도나 그날 컨디션에 따라 2시간에서 6시간까지 조절할 수 있습니다. (기본 4시간 권장)
-                  </span>
-                </span>
               </label>
               <div class="slider-container">
                 <input type="range" id="safeHoursSlider" min="2" max="6" step="0.5" value="4.0" oninput="updateSafeHourLabel()">
@@ -1152,38 +1351,37 @@
             <div class="form-group">
               <label>
                 <span>섭취 음식 내 주요 알레르겐</span>
-                <span class="badge-opt">선택 (해당 시 체크)</span>
-                <span class="has-tooltip">
-                  <span class="tooltip-icon">?</span>
-                  <span class="tooltip-content">
-                    여자친구분의 알레르기 검사에서 양성이 나온 항목입니다. 체크 시 운동 금지 시간이 자동으로 1시간 늘어납니다.
-                  </span>
-                </span>
+                <span class="badge-opt">선택 (체크 시 +1.0h)</span>
               </label>
-              <div style="display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px;">
-                <label style="font-weight: normal; cursor: pointer;"><input type="checkbox" id="algWheat" onchange="onAllergenChange()"> 밀가루 (주의)</label>
-                <label style="font-weight: normal; cursor: pointer;"><input type="checkbox" id="algShrimp" onchange="onAllergenChange()"> 새우/갑각류 (위험)</label>
-                <label style="font-weight: normal; cursor: pointer;"><input type="checkbox" id="algEgg" onchange="onAllergenChange()"> 계란 (주의)</label>
+              <div style="display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px;">
+                <label style="font-weight: 600; cursor: pointer; margin: 0;"><input type="checkbox" id="algWheat" onchange="onAllergenChange()" style="margin-right: 5px;">밀가루 (주의)</label>
+                <label style="font-weight: 600; cursor: pointer; margin: 0;"><input type="checkbox" id="algShrimp" onchange="onAllergenChange()" style="margin-right: 5px;">새우/갑각류 (위험)</label>
+                <label style="font-weight: 600; cursor: pointer; margin: 0;"><input type="checkbox" id="algEgg" onchange="onAllergenChange()" style="margin-right: 5px;">계란 (주의)</label>
               </div>
             </div>
           </div>
         </div>
 
-        <div style="display: flex; gap: 8px; margin-top: 8px;">
-          <button class="btn" style="flex: 1;" onclick="startTimerManual()">⏱️ 타이머 가동 & 이력 저장</button>
-          <button class="btn btn-danger" style="width: 140px;" onclick="resetTimerScreenOnly()">초기화/정지</button>
+        <div style="display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+          <button class="btn" style="flex: 1; min-width: 180px;" onclick="startTimerManual()">타이머 가동 및 이력 저장</button>
+          <button class="btn btn-outline" onclick="updateCurrentTimerOnly()">현재 식단/설정만 반영</button>
+          <button class="btn btn-danger" style="width: 120px;" onclick="resetTimerScreenOnly()">정지/초기화</button>
         </div>
 
-        <!-- History Table -->
-        <div style="margin-top: 16px;">
-          <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 0.85rem;" onclick="toggleTimerHistory()">
-            📜 과거 식단/타이머 이력 보기 (<span id="historyCount">0</span>건)
-          </button>
-          <div id="historyTableContainer" class="table-container" style="display: none;">
-            <table>
+        <!-- Recent History Table (with Edit + Delete) -->
+        <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleTimerHistory()">
+              최근 식단/타이머 이력 (<span id="historyCount">0</span>건)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('meals')">식단 전체 분석 보기</button>
+          </div>
+          <div id="historyTableContainer" class="table-container" style="display: block;">
+            <table class="data-table">
               <thead>
                 <tr>
-                  <th>끼니 / 식단</th>
+                  <th>기록일</th>
+                  <th>끼니 / 식단 메뉴</th>
                   <th>식사 시각</th>
                   <th>안전 시간</th>
                   <th>알레르겐</th>
@@ -1191,7 +1389,7 @@
                 </tr>
               </thead>
               <tbody id="historyTableBody">
-                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">이력이 없습니다.</td></tr>
+                <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">이력이 없습니다.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1199,332 +1397,526 @@
       </div>
     </section>
 
-    <!-- VIEW 2: 일일 컨디션 및 다중 질환 트래커 (환자 모드) -->
+    <!-- ========================================================================= -->
+    <!-- VIEW 2: 식단 기록 및 분석 (환자 모드 - Requirement #9) -->
+    <!-- ========================================================================= -->
+    <section id="view-meals" class="view-pane">
+      <div class="card">
+        <h2>
+          <div class="card-title-left">
+            <span>식단 데이터 분석 및 알레르겐 노출 통계</span>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadMealAnalytics()">새로고침</button>
+        </h2>
+
+        <div class="grid-4" style="margin-bottom: 16px;">
+          <div class="stat-box">
+            <div class="stat-label">총 식단 기록</div>
+            <div id="mealStatTotal" class="stat-value">0건</div>
+            <div class="stat-sub">타이머 연동 누적</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">알레르겐 포함 식사</div>
+            <div id="mealStatExposed" class="stat-value" style="color: var(--danger);">0건</div>
+            <div id="mealStatExposedRatio" class="stat-sub">전체 대비 0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">알레르겐 미포함</div>
+            <div id="mealStatSafe" class="stat-value" style="color: var(--safe);">0건</div>
+            <div class="stat-sub">저위험 식사</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">발작 연관 주의 식단</div>
+            <div id="mealStatCorrelated" class="stat-value" style="color: var(--warning);">0건</div>
+            <div class="stat-sub">과거 에피소드 대조</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="condition-group" style="margin-bottom: 0;">
+            <div class="condition-title">알레르겐별 노출 빈도</div>
+            <div id="allergenChartBox" style="font-size: 0.82rem; color: var(--text-muted);">데이터 집계 중...</div>
+          </div>
+          <div class="condition-group" style="margin-bottom: 0;">
+            <div class="condition-title">끼니별 기록 분포</div>
+            <div id="mealTypeChartBox" style="font-size: 0.82rem; color: var(--text-muted);">데이터 집계 중...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Frequent Meals -->
+        <div class="card">
+          <h2><span>자주 섭취한 메뉴 (클릭하여 타이머 바로 적용)</span></h2>
+          <div id="frequentMealsList" style="font-size: 0.84rem; color: var(--text-muted);">기록된 메뉴가 없습니다.</div>
+        </div>
+
+        <!-- Episode-Correlated Meals -->
+        <div class="card">
+          <h2><span>과거 에피소드 연관 주의 식단</span></h2>
+          <div id="correlatedMealsList" style="font-size: 0.84rem; color: var(--text-muted);">연관된 식단 기록이 없습니다.</div>
+        </div>
+      </div>
+
+      <!-- Full Searchable/Editable Meal Log Table -->
+      <div class="card">
+        <h2>
+          <span>전체 식단 기록 검색 및 수정</span>
+        </h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+          <input type="text" id="mealSearchInput" placeholder="메뉴명 검색..." style="flex: 1; min-width: 160px;" oninput="renderFilteredMealsTable()">
+          <select id="mealFilterType" style="width: 120px;" onchange="renderFilteredMealsTable()">
+            <option value="">전체 끼니</option>
+            <option value="아침">아침</option>
+            <option value="점심">점심</option>
+            <option value="저녁">저녁</option>
+            <option value="간식/야식">간식/야식</option>
+          </select>
+          <select id="mealFilterAllergen" style="width: 140px;" onchange="renderFilteredMealsTable()">
+            <option value="">전체 알레르겐</option>
+            <option value="밀가루">밀가루 포함</option>
+            <option value="새우">새우/갑각류 포함</option>
+            <option value="계란">계란 포함</option>
+            <option value="__NONE__">알레르겐 없음</option>
+          </select>
+        </div>
+        <div class="table-container" style="max-height: 360px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>기록일시</th>
+                <th>끼니</th>
+                <th>식단 메뉴</th>
+                <th>식사 시각</th>
+                <th>안전 시간</th>
+                <th>알레르겐</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody id="fullMealsTableBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">기록이 없습니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 3: 일일 컨디션 및 다중 질환 트래커 (환자 모드 - Requirement #6) -->
+    <!-- ========================================================================= -->
     <section id="view-condition" class="view-pane">
       <div class="card">
         <h2>
           <div class="card-title-left">
-            <span>🩺 다중 질환 상태 실시간 트래커</span>
+            <span>다중 질환 상태 실시간 트래커</span>
             <span class="has-tooltip">
               <span class="tooltip-icon">?</span>
               <span class="tooltip-content">
-                <strong>💡 왜 이 트래커가 있나요?</strong><br>
-                아나필락시스는 평소 컨디션(감기, 생리, 피로, 진통제 등)이 안 좋을 때 면역 임계값이 떨어져 훨씬 쉽게 터집니다. 내 몸 상태를 체크해두면 운동 금지 시간을 자동으로 안전하게 늘려줍니다!
+                <strong>보조인자 연동 안내</strong><br>
+                감기, 생리, 피로, NSAIDs 진통제 등은 면역 임계값을 낮춥니다. 체크 시 식후 안전 타이머에 자동으로 +0.5시간이 가산됩니다.
               </span>
             </span>
           </div>
+          <span id="lastConditionSavedAt" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">최근 기록: 확인 중</span>
         </h2>
+
+        <!-- Live Threshold Risk Banner -->
+        <div id="cofactorSummaryBanner" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 9px 13px; margin-bottom: 14px; font-size: 0.84rem; color: #065f46; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+          <span><strong>면역 임계값 상태:</strong> 안정 (추가 가산 시간 없음)</span>
+          <span id="cofactorBufferPill" class="pill pill-safe">타이머 가산 +0.0h</span>
+        </div>
 
         <!-- 1. 아나필락시스 -->
         <div class="condition-group">
           <div class="condition-title">
             <span>아나필락시스 / FDEIA 전조 증상</span>
-            <span id="statusAnaBadge" style="color: var(--safe); font-size: 0.82rem;">● 정상/안정</span>
+            <span id="statusAnaBadge" style="color: var(--safe); font-size: 0.8rem;">정상/안정</span>
           </div>
           <div class="btn-toggle-group" id="groupAna">
-            <button class="btn-toggle active" onclick="setCondition('ana', 'NORMAL', this)">정상</button>
-            <button class="btn-toggle" onclick="setCondition('ana', 'WARNING', this)">가려움/전조</button>
-            <button class="btn-toggle" onclick="setCondition('ana', 'ACUTE', this)">🚨 급성발작</button>
-            <button class="btn-toggle" onclick="setCondition('ana', 'BIPHASIC_MONITOR', this)">이상성 관찰</button>
+            <button class="btn-toggle active" data-val="NORMAL" onclick="setCondition('ana', 'NORMAL', this)">정상</button>
+            <button class="btn-toggle" data-val="WARNING" onclick="setCondition('ana', 'WARNING', this)">가려움/전조</button>
+            <button class="btn-toggle" data-val="ACUTE" onclick="setCondition('ana', 'ACUTE', this)">급성 발작</button>
+            <button class="btn-toggle" data-val="BIPHASIC_MONITOR" onclick="setCondition('ana', 'BIPHASIC_MONITOR', this)">이상성 관찰</button>
           </div>
         </div>
 
         <!-- 2. 천식 -->
         <div class="condition-group">
           <div class="condition-title">
-            <div style="display: flex; align-items: center;">
-              <span>천식 (Asthma) 조절도</span>
-              <span class="has-tooltip">
-                <span class="tooltip-icon">?</span>
-                <span class="tooltip-content">
-                  천식이 겹치면 기도가 좁아져 아나필락시스 발생 시 질식 위험이 급증합니다. 천식 증상이 있다면 흡입기(벤토린) 위치를 꼭 확인하세요!
-                </span>
-              </span>
-            </div>
-            <span id="statusAsthmaBadge" style="color: var(--safe); font-size: 0.82rem;">● 정상/안정</span>
+            <span>천식 (Asthma) 조절도</span>
+            <span id="statusAsthmaBadge" style="color: var(--safe); font-size: 0.8rem;">정상/안정</span>
           </div>
           <div class="btn-toggle-group" id="groupAsthma">
-            <button class="btn-toggle active" onclick="setCondition('asthma', 'NORMAL', this)">정상</button>
-            <button class="btn-toggle" onclick="setCondition('asthma', 'COUGH', this)">기침/답답</button>
-            <button class="btn-toggle" onclick="setCondition('asthma', 'WHEEZING', this)">쌕쌕거림</button>
-            <button class="btn-toggle" onclick="setCondition('asthma', 'INHALER_USED', this)">흡입기 사용</button>
-            <button class="btn-toggle" onclick="setCondition('asthma', 'CRITICAL', this)">호흡곤란</button>
+            <button class="btn-toggle active" data-val="NORMAL" onclick="setCondition('asthma', 'NORMAL', this)">정상</button>
+            <button class="btn-toggle" data-val="COUGH" onclick="setCondition('asthma', 'COUGH', this)">기침/답답</button>
+            <button class="btn-toggle" data-val="WHEEZING" onclick="setCondition('asthma', 'WHEEZING', this)">쌕쌕거림</button>
+            <button class="btn-toggle" data-val="INHALER_USED" onclick="setCondition('asthma', 'INHALER_USED', this)">흡입기 사용</button>
+            <button class="btn-toggle" data-val="CRITICAL" onclick="setCondition('asthma', 'CRITICAL', this)">호흡곤란</button>
           </div>
         </div>
 
-        <!-- 3. 보조 인자 (Cofactors) -->
+        <!-- 3. 보조 인자 -->
         <div class="condition-group">
-          <div class="condition-title">
-            <div style="display: flex; align-items: center;">
-              <span>보조 인자 (알레르기 면역 임계값 저하 요인)</span>
-              <span class="has-tooltip">
-                <span class="tooltip-icon">?</span>
-                <span class="tooltip-content">
-                  <strong>보조인자란?</strong><br>
-                  평소에는 쇼크가 안 오던 가벼운 운동이나 소량의 음식이라도, 아래 요인들이 겹치면 알레르기 방어벽이 무너져 급성 쇼크가 터지게 만듭니다.
-                </span>
-              </span>
-            </div>
-          </div>
-
+          <div class="condition-title"><span>보조 인자 (면역 임계값 저하 요인)</span></div>
           <label class="switch-label">
             <span>감기 / 독감 (발열, 체온 상승)</span>
             <input type="checkbox" id="cofCold" onchange="syncCofactors()">
           </label>
-
           <label class="switch-label">
-            <span>생리 주기 (여성 호르몬 변화)</span>
+            <span>생리 주기 (호르몬 변화)</span>
             <input type="checkbox" id="cofPeriod" onchange="syncCofactors()">
           </label>
-
           <label class="switch-label">
             <span>NSAIDs 소염진통제 복용 (이부프로펜, 덱시부프로펜, 아스피린 등)</span>
             <input type="checkbox" id="cofNsaids" onchange="syncCofactors()">
           </label>
 
           <div style="margin-top: 10px;">
-            <label>
-              <span>피로도 / 수면 부족 (1 보통 ~ 5 극심)</span>
-            </label>
+            <label><span>피로도 / 수면 부족 (1 보통 ~ 5 극심)</span></label>
             <div class="slider-container">
               <input type="range" id="fatigueSlider" min="1" max="5" value="1" oninput="document.getElementById('fatigueVal').innerText = this.value + '단계'; syncCofactors();">
               <span id="fatigueVal" class="slider-val">1단계</span>
             </div>
           </div>
+
+          <div style="margin-top: 10px;">
+            <label><span>컨디션 특이사항 메모</span><span class="badge-opt">선택</span></label>
+            <input type="text" id="condNotesInput" placeholder="예: 아침에 가벼운 마른기침, 벤토린 휴대 확인">
+          </div>
         </div>
 
-        <button class="btn btn-secondary" onclick="saveStatusToDb()">💾 현재 컨디션 SQLite DB에 영구 기록</button>
+        <button class="btn" style="width: 100%;" onclick="saveStatusToDb()">현재 컨디션 기록 저장</button>
+      </div>
+
+      <!-- Saved Condition History Panel -->
+      <div class="card">
+        <h2>
+          <span>컨디션 저장 내역 (<span id="condHistoryCount">0</span>건)</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadConditionHistory()">새로고침</button>
+        </h2>
+
+        <div class="grid-3" style="margin-bottom: 12px;">
+          <div class="stat-box">
+            <div class="stat-label">총 기록 횟수</div>
+            <div id="condStatTotal" class="stat-value">0회</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">전조/천식 주의 기록</div>
+            <div id="condStatAlert" class="stat-value" style="color: var(--warning);">0회</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">평균 피로도</div>
+            <div id="condStatFatigue" class="stat-value">0.0 / 5</div>
+          </div>
+        </div>
+
+        <div class="table-container" style="max-height: 320px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>기록 일시</th>
+                <th>아나필락시스</th>
+                <th>천식</th>
+                <th>보조 인자</th>
+                <th>피로도</th>
+                <th>메모</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody id="condHistoryTableBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">저장된 컨디션 기록이 없습니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- VIEW 3: 골든타임 응급 행동 지침 (환자 모드) -->
+    <!-- ========================================================================= -->
+    <!-- VIEW 4: 골든타임 응급 행동 지침 (환자 모드) -->
+    <!-- ========================================================================= -->
     <section id="view-emergency" class="view-pane">
       <div class="card" style="border: 2px solid var(--danger);">
         <h2>
           <div class="card-title-left" style="color: var(--danger);">
-            <span>🚨 골든타임 응급 행동 지침 (쇼크 대처 가이드)</span>
+            <span>골든타임 응급 행동 지침 (쇼크 대처 가이드)</span>
           </div>
           <span class="badge badge-fdeia">생명 안전 직결</span>
         </h2>
 
-        <!-- Quick 119 Call Banner -->
-        <div style="background: #fff1f2; border: 2px solid var(--danger); border-radius: 10px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div style="background: #fff1f2; border: 1.5px solid var(--danger); border-radius: 9px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
           <div>
-            <h3 style="color: #9f1239; font-size: 1.1rem; margin-bottom: 4px;">📞 119 즉시 구급차 호출</h3>
-            <p style="font-size: 0.88rem; color: #4c0519;">망설이지 말고 즉시 119에 전화하여 아래 브리핑 스크립트를 그대로 읽어주세요.</p>
+            <h3 style="color: #9f1239; font-size: 1rem; margin-bottom: 3px;">119 즉시 구급차 호출</h3>
+            <p style="font-size: 0.85rem; color: #4c0519;">증상 발현 시 지체하지 말고 119에 신고한 뒤 아래 브리핑 스크립트를 읽어주세요.</p>
           </div>
-          <a href="tel:119" class="btn btn-danger" style="font-size: 1.05rem; padding: 12px 24px; text-decoration: none;">
-            🚨 119 즉시 전화 걸기
+          <a href="tel:119" class="btn btn-danger" style="font-size: 0.96rem; padding: 10px 20px;">
+            119 즉시 전화 걸기
           </a>
         </div>
 
-        <!-- 119 Call Clarification Note -->
-        <div style="background: #ffffff; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 0.84rem; color: #7f1d1d; display: flex; align-items: center; gap: 8px;">
-          <span>💡</span>
-          <div>
-            <strong>통화 작동 방식 안내:</strong> 스마트폰에서 [119 즉시 전화 걸기]를 누르면 스마트폰의 <strong>전화 앱(키패드)에 119가 자동 입력</strong>되어 뜹니다. 통화 버튼을 직접 눌러야 실제 연결되며, <strong>실수로 오발신되지 않으니 안심하세요.</strong> (PC 브라우저에서는 통화 앱이 없으면 실행되지 않습니다.)
-          </div>
+        <div style="background: #ffffff; border: 1px solid #fecaca; border-radius: 7px; padding: 9px 12px; margin-bottom: 14px; font-size: 0.82rem; color: #7f1d1d;">
+          <strong>통화 작동 방식 안내:</strong> 스마트폰에서 버튼을 누르면 전화 앱 키패드에 119가 자동 입력되며, 통화 버튼을 직접 눌러야 실제 연결됩니다. (PC 브라우저에서는 실행되지 않습니다.)
         </div>
 
-        <!-- 119 Briefing Script Box -->
         <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <label style="color: #9f1239;">구급대원에게 읽어줄 10초 브리핑 멘트</label>
-            <button type="button" class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="copyBriefingScript()">📋 대본 복사</button>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+            <label style="color: #9f1239; margin: 0;">구급대원 전달용 10초 브리핑 멘트</label>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyBriefingScript()">대본 복사</button>
           </div>
           <div id="briefingScriptText" class="script-box">
             "환자는 <strong>운동유발 음식의존성 아나필락시스(FDEIA) 및 천식 확진 환자</strong>입니다.<br>
             식사 후 운동 중 <strong>급성 호흡곤란, 저혈압, 피부 발진 등 아나필락시스 쇼크</strong>가 발생했습니다.<br>
-            에피네프린 자가주사제 투여 및 즉시 병원 이송이 필요합니다!"
+            에피네프린 자가주사제 투여 및 즉시 병원 이송이 필요합니다."
           </div>
         </div>
 
-        <!-- 4 Emergency Steps Grid -->
         <div class="emergency-grid">
-          <!-- Step 1 -->
           <div class="emergency-step-card">
-            <span class="step-number">1</span>
-            <h3 style="font-size: 1rem; color: #9f1239; margin-bottom: 6px;">에피네프린 주사 (EpiPen / 젝스트)</h3>
-            <p style="font-size: 0.86rem; color: #334155; line-height: 1.5;">
-              <strong>허벅지 바깥쪽(대퇴부 전외측) 90도 직각</strong>으로 '딸깍' 소리가 날 때까지 세게 찌릅니다.<br>
+            <h3 style="font-size: 0.95rem; color: #9f1239; margin-bottom: 6px; display: flex; align-items: center;">
+              <span class="step-number">1</span>에피네프린 주사 (EpiPen / 젝스트)
+            </h3>
+            <p style="font-size: 0.84rem; color: #334155; line-height: 1.5;">
+              <strong>허벅지 바깥쪽(대퇴부 전외측) 90도 직각</strong>으로 딸깍 소리가 날 때까지 강하게 주사합니다.<br>
               <strong>바늘이 꽂힌 채 10초간 유지</strong>한 뒤 빼고, 주사 부위를 10초간 문지릅니다. (옷 위로도 가능)
             </p>
           </div>
 
-          <!-- Step 2 -->
           <div class="emergency-step-card">
-            <span class="step-number">2</span>
-            <h3 style="font-size: 1rem; color: #9f1239; margin-bottom: 6px;">쇼크 체위 (눕히고 다리 올리기)</h3>
-            <p style="font-size: 0.86rem; color: #334155; line-height: 1.5;">
-              ⚠️ <strong>절대로 환자를 일으켜 세우거나 걷게 하지 마세요!</strong> (혈압이 급락하여 심정지 위험)<br>
-              바닥에 편안히 눕히고 <strong>다리를 30cm 정도 높여</strong> 심장과 뇌로 혈액을 보냅니다.
+            <h3 style="font-size: 0.95rem; color: #9f1239; margin-bottom: 6px; display: flex; align-items: center;">
+              <span class="step-number">2</span>쇼크 체위 (눕히고 다리 올리기)
+            </h3>
+            <p style="font-size: 0.84rem; color: #334155; line-height: 1.5;">
+              <strong>주의: 절대로 환자를 일으켜 세우거나 걷게 하지 마세요.</strong> (급격한 혈압 저하 위험)<br>
+              바닥에 눕히고 <strong>다리를 약 30cm 높여</strong> 심장과 뇌로 혈액을 보냅니다.
             </p>
           </div>
 
-          <!-- Step 3 -->
           <div class="emergency-step-card">
-            <span class="step-number">3</span>
-            <h3 style="font-size: 1rem; color: #9f1239; margin-bottom: 6px;">천식 흡입기 (벤토린) 보조</h3>
-            <p style="font-size: 0.86rem; color: #334155; line-height: 1.5;">
-              천식 호흡곤란(쌕쌕거림, 질식감)이 동반될 경우 상비된 <strong>천식 흡입기(벤토린 등)</strong>를 깊게 흡입하도록 돕습니다.
+            <h3 style="font-size: 0.95rem; color: #9f1239; margin-bottom: 6px; display: flex; align-items: center;">
+              <span class="step-number">3</span>천식 흡입기 (벤토린) 보조
+            </h3>
+            <p style="font-size: 0.84rem; color: #334155; line-height: 1.5;">
+              천식 호흡곤란(쌕쌕거림, 질식감)이 동반될 경우 상비된 <strong>천식 흡입기</strong>를 흡입하도록 돕습니다.
               (에피네프린 투여가 항상 최우선입니다.)
             </p>
           </div>
 
-          <!-- Step 4 -->
           <div class="emergency-step-card">
-            <span class="step-number">4</span>
-            <h3 style="font-size: 1rem; color: #9f1239; margin-bottom: 6px;">2차 반응 (이상성 반응) 대비</h3>
-            <p style="font-size: 0.86rem; color: #334155; line-height: 1.5;">
-              에피네프린 투여 후 증상이 호전되더라도 <strong>4~8시간 이내에 2차 쇼크(이상성 반응)</strong>가 올 수 있으므로 반드시 구급차를 타고 응급실로 이동해야 합니다.
+            <h3 style="font-size: 0.95rem; color: #9f1239; margin-bottom: 6px; display: flex; align-items: center;">
+              <span class="step-number">4</span>2차 반응 (이상성 반응) 대비
+            </h3>
+            <p style="font-size: 0.84rem; color: #334155; line-height: 1.5;">
+              에피네프린 투여 후 증상이 호전되더라도 <strong>4~8시간 이내에 2차 쇼크(이상성 반응)</strong>가 발생할 수 있으므로 반드시 응급실로 이동해 경과를 관찰해야 합니다.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- VIEW 4: 카톡 메모 AI 변환기 (환자 모드) -->
+    <!-- ========================================================================= -->
+    <!-- VIEW 5: 카톡 메모 AI 변환기 (환자 모드) -->
+    <!-- ========================================================================= -->
     <section id="view-memo" class="view-pane">
-      <div class="card" style="border: 2px solid var(--purple);">
+      <div class="card" style="border: 1.5px solid var(--purple);">
         <h2>
           <div class="card-title-left">
-            <span>📝 카톡 메모 쓰듯 새 기록 작성 (Gemini AI 자동 변환)</span>
-            <span class="badge" style="background: #e9d8fd; color: #553c9e;">비개발자 전용</span>
+            <span>카톡 메모 AI 임상 기록 변환기</span>
+            <span class="badge" style="background: #ede9fe; color: #5b21b6;">Gemini AI 연동</span>
           </div>
-          <span class="badge" style="background: #f1f5f9; color: #475569; font-weight: 600;">🔑 .env API 키 자동 연동</span>
+          <span class="badge" style="background: #f1f5f9; color: #475569;">.env API 키 자동 적용</span>
         </h2>
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px;">
-          어렵게 마크다운 템플릿을 맞출 필요 없습니다. 카톡에 쓰듯 자유롭게 적어주시면 AI가 의사 제출용 임상 표준 마크다운 파일로 변환하여 저장해 드립니다.
+        <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;">
+          발생 당시 상황을 카카오톡 메모처럼 자유롭게 입력하면 의사 제출용 표준 임상 마크다운 양식으로 자동 구조화합니다.
         </p>
 
-        <div class="form-group" style="max-width: 250px;">
+        <div class="form-group" style="max-width: 220px;">
           <label>발생 일자</label>
           <input type="date" id="memoDateInput">
         </div>
 
         <div class="form-group">
-          <label>자연어 메모 작성 (시간대별 음식, 춤/운동, 증상, 약물 등)</label>
-          <textarea id="memoTextInput" placeholder="예시:&#10;7-8시- 햄버거세트(버거킹 - 치킨버거, 감자튀김 몇 조각, 사이다) 먹었어.&#10;8시 반~9시- 30분 가량 땀흘리면서 격하게 춤췄어&#10;9시 10분- 몸이 화끈거렸고 얼굴부터 땀흘린 부위 발진, 숨 거칠어짐, 어지러움, 시야 흐림&#10;9시 30분- 에피니온 정 1알 먹었으나 점점 부어오름&#10;10시- 일어나면 시야가 안 보여서 소파에 누워 진정함"></textarea>
+          <label>자연어 메모 작성 (시간대별 섭취 음식, 운동, 증상, 복용 약물 등)</label>
+          <textarea id="memoTextInput" placeholder="예시:&#10;7-8시- 햄버거세트(치킨버거, 감자튀김, 사이다) 먹음&#10;8시 반~9시- 30분 가량 땀흘리며 춤 연습&#10;9시 10분- 몸 화끈거림, 얼굴 발진, 숨 거칠어짐, 어지러움, 시야 흐림&#10;10시- 일어나면 시야가 안 보여 소파에 누워 진정함"></textarea>
         </div>
 
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-ai" style="flex: 1;" onclick="convertMemo()">✨ AI 표준 임상 템플릿으로 변환하기</button>
-        </div>
+        <button class="btn btn-ai" style="width: 100%;" onclick="convertMemo(this)">표준 임상 템플릿으로 자동 변환</button>
 
-        <!-- 변환 결과 미리보기 에디터 -->
-        <div id="memoResultArea" style="display: none; margin-top: 16px;">
+        <div id="memoResultArea" style="display: none; margin-top: 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <label style="font-weight: 700; color: #0f172a;">변환된 표준 임상 마크다운 미리보기 (수정 가능)</label>
-            <span id="conversionSourceBadge" class="badge" style="background: #e2e8f0; color: #475569;"></span>
+            <label style="margin: 0; color: #0f172a;">변환된 표준 임상 마크다운 미리보기 (수정 가능)</label>
+            <span id="conversionSourceBadge" class="badge" style="background: #e2e8f0; color: #334155;"></span>
           </div>
-          <textarea id="convertedMarkdownPreview" style="min-height: 220px; font-family: monospace; font-size: 0.86rem;"></textarea>
-          <button class="btn" style="margin-top: 8px; background: #059669;" onclick="saveConvertedEpisode()">
-            💾 hist/YYYYMMDD.md 파일로 저장 및 DB 적재 완료
+          <textarea id="convertedMarkdownPreview" style="min-height: 220px; font-family: monospace; font-size: 0.84rem;"></textarea>
+          <button class="btn btn-safe" style="margin-top: 8px;" onclick="saveConvertedEpisode()">
+            hist/YYYYMMDD.md 저장 및 DB 적재
           </button>
         </div>
       </div>
     </section>
 
-    <!-- VIEW 5: 전문의 진료 보고서 & 에피소드 관리 (보호자 모드) -->
+    <!-- ========================================================================= -->
+    <!-- VIEW 6: 전문의 진료 보고서 & 에피소드 관리 (보호자 모드 - Req #4, #5, #10) -->
+    <!-- ========================================================================= -->
     <section id="view-report" class="view-pane">
-      <!-- Episode Cards Carousel/Grid -->
-      <div class="card">
-        <h2>
-          <div class="card-title-left">
-            <span>📅 일자별 발생 기록 목록 (에피소드 선택)</span>
-            <span class="has-tooltip">
-              <span class="tooltip-icon">?</span>
-              <span class="tooltip-content">
-                기록된 날짜 카드를 클릭하면 그날 있었던 섭취·운동·증상 타임라인과 의사 선생님께 보여드릴 A4 요약서로 실시간 전환됩니다.
-              </span>
-            </span>
+      <!-- Report Mode Header -->
+      <div class="card" style="padding: 14px 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div class="segmented-tabs">
+            <button id="tabBtnSummaryReport" class="seg-btn active" onclick="switchReportMode('summary')">추이 종합 보고서 (전문의 1장 요약)</button>
+            <button id="tabBtnEpisodeReport" class="seg-btn" onclick="switchReportMode('episode')">일자별 상세 보고서 (개별 에피소드)</button>
           </div>
-          <button class="btn btn-secondary" style="width: auto; padding: 6px 12px; font-size: 0.85rem;" onclick="syncEpisodes()">🔄 hist 폴더 재동기화</button>
-        </h2>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button id="btnEditEpisodeTop" class="btn btn-outline btn-sm" style="display: none;" onclick="startEditEpisode()">기록 직접 수정</button>
+            <button class="btn btn-sm" onclick="printReport()">인쇄 / PDF 저장 (A4)</button>
+            <button class="btn btn-outline btn-sm" onclick="refreshCurrentReport()">새로고침</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Episode Selector (Only visible in 'episode' mode) -->
+      <div id="episodeSelectorCard" class="card" style="display: none; padding: 14px 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">일자별 발생 기록 선택</strong>
+          <button class="btn btn-outline btn-sm" onclick="syncEpisodes()">hist 폴더 재동기화</button>
+        </div>
         <div id="episodeList" class="episode-list">
-          <div style="color: var(--text-muted); font-size: 0.9rem;">기록을 불러오는 중...</div>
+          <div style="color: var(--text-muted); font-size: 0.85rem;">기록을 불러오는 중...</div>
         </div>
       </div>
 
-      <!-- Episode Direct Editor Panel (Hidden by default, shown when user clicks edit) -->
-      <div id="episodeEditArea" style="display: none; margin-bottom: 20px; background: #ffffff; border: 2px solid var(--primary); border-radius: 12px; padding: 22px; box-shadow: 0 4px 12px rgba(37,99,235,0.1);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+      <!-- Episode Direct Markdown Editor -->
+      <div id="episodeEditArea" style="display: none; margin-bottom: 16px; background: #ffffff; border: 2px solid var(--primary); border-radius: 10px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
           <div>
-            <h3 style="color: var(--primary); font-size: 1.12rem; display: flex; align-items: center; gap: 8px;">
-              <span>✏️ 일자별 발생 기록 직접 수정</span>
-              <span id="editEpisodeFilenameBadge" class="badge" style="background: #dbeafe; color: #1e40af; font-size: 0.82rem;">20261129.md</span>
-            </h3>
-            <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 4px;">
-              발생 날짜, 섭취 음식, 운동 시각, 계통별 증상 체크 [x], 복용 약물 등을 메모장처럼 자유롭게 수정할 수 있습니다.
-            </p>
+            <strong style="color: var(--primary); font-size: 0.98rem;">일자별 발생 기록 직접 수정</strong>
+            <span id="editEpisodeFilenameBadge" class="badge" style="background: #dbeafe; color: #1e40af; margin-left: 6px;"></span>
           </div>
-          <div style="display: flex; gap: 8px;">
-            <button class="btn btn-secondary" onclick="cancelEditEpisode()">❌ 편집 취소</button>
-            <button class="btn" style="background: #059669;" onclick="saveEditedEpisode()">💾 수정사항 저장 및 DB 동기화</button>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-outline btn-sm" onclick="cancelEditEpisode()">편집 취소</button>
+            <button class="btn btn-safe btn-sm" onclick="saveEditedEpisode()">수정 저장 및 DB 동기화</button>
           </div>
         </div>
-        <textarea id="editEpisodeMarkdown" style="min-height: 380px; font-family: monospace; font-size: 0.9rem; line-height: 1.6; border: 1px solid #cbd5e1; background: #fafafa;"></textarea>
+        <textarea id="editEpisodeMarkdown" style="min-height: 340px; font-family: monospace; font-size: 0.85rem; line-height: 1.55; background: #fafafa;"></textarea>
       </div>
 
-      <!-- Doctor Clinical Summary Report (Rendered Beautifully as HTML) -->
-      <div class="card" style="background: #f8fafc; border: 1px solid var(--border);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
-          <div>
-            <h2 style="margin-bottom: 4px; border-bottom: none; padding-bottom: 0;">
-              <span>📋 전문의 진료용 임상 요약 리포트 (A4)</span>
-            </h2>
-            <span id="currentReportTarget" style="font-size: 0.85rem; color: var(--primary); font-weight: 700;">선택된 일자: 로딩 중...</span>
-          </div>
-          <div style="display: flex; gap: 8px;">
-            <button class="btn" style="background: #4338ca;" onclick="startEditEpisode()">✏️ 이 기록 직접 수정</button>
-            <button class="btn" style="width: auto; padding: 8px 16px;" onclick="printReport()">🖨️ 인쇄 / PDF 저장</button>
-            <button class="btn btn-secondary" style="width: auto; padding: 8px 16px;" onclick="loadReport(selectedEpisodeId)">새로고침</button>
-          </div>
-        </div>
-
-        <!-- Rendered Medical Report Container -->
-        <div id="reportBox" class="med-report-card">
-          <div style="text-align: center; color: var(--text-muted); padding: 40px;">
-            보고서를 불러오는 중입니다...
-          </div>
-        </div>
+      <!-- Formal Compact Clinical Document Container -->
+      <div id="reportBox" class="med-report-card">
+        <div style="text-align: center; color: var(--text-muted); padding: 30px;">보고서를 불러오는 중입니다...</div>
       </div>
     </section>
 
-    <!-- VIEW 6: 데이터 관리 & 백업 (개발자 모드) -->
+    <!-- ========================================================================= -->
+    <!-- VIEW 7: 데이터 백업 및 검증 (개발자 모드 - Requirement #11) -->
+    <!-- ========================================================================= -->
     <section id="view-system" class="view-pane">
+      <!-- 1. Integrity & Validation Status -->
       <div class="card">
         <h2>
           <div class="card-title-left">
-            <span>⚙️ 데이터 관리 및 재해 복구 (개발자 / 시스템 관리)</span>
+            <span>데이터 무결성 및 임상 정합성 검증</span>
+            <span id="sysHealthBadge" class="pill pill-neutral">검사 대기</span>
           </div>
+          <button type="button" class="btn btn-sm" onclick="runSystemVerify()">전체 검증 실행</button>
         </h2>
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">
-          데이터 소실 방지를 위한 3중 방어 체계가 가동 중입니다. DB 파일이 손상되거나 삭제되더라도 마크다운 원본(`hist/`)을 기반으로 1초 만에 완전 복구할 수 있습니다.
-        </p>
 
-        <div class="emergency-grid" style="margin-top: 0;">
-          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px;">
-            <h3 style="font-size: 0.96rem; margin-bottom: 6px; color: #0f172a;">1️⃣ Tier 1: 사람 가독형 마크다운 원본</h3>
-            <p style="font-size: 0.84rem; color: var(--text-muted); line-height: 1.5;">
-              `hist/YYYYMMDD.md` 파일로 서버 로컬에 영구 보존됩니다. 메모장으로 언제든 열어볼 수 있습니다.
-            </p>
-          </div>
+        <div id="sysCheckedAt" style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">최근 검증 시각: -</div>
 
-          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px;">
-            <h3 style="font-size: 0.96rem; margin-bottom: 6px; color: #0f172a;">2️⃣ Tier 2: 고속 로컬 SQLite3</h3>
-            <p style="font-size: 0.84rem; color: var(--text-muted); line-height: 1.5;">
-              `data/sentinel.db` 파일에 인덱싱되어 빠른 검색과 타이머 상태를 지원합니다.
-            </p>
-          </div>
+        <div id="sysTableCountsGrid" class="grid-4" style="margin-bottom: 14px;"></div>
+
+        <div class="table-container" style="max-height: 260px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>검증 항목</th>
+                <th>상태</th>
+                <th>상세 결과</th>
+              </tr>
+            </thead>
+            <tbody id="sysVerifyTableBody">
+              <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">검증 데이터를 불러오는 중...</td></tr>
+            </tbody>
+          </table>
         </div>
 
-        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-          <div>
-            <strong>hist 폴더 원본 데이터로 SQLite DB 즉시 재구축</strong>
-            <div style="font-size: 0.82rem; color: var(--text-muted);">새로 추가된 마크다운 파일이나 백업된 파일들을 DB에 즉시 반영합니다.</div>
+        <div id="sysEpisodeValidationArea" style="margin-top: 12px; display: none;">
+          <strong style="font-size: 0.84rem; color: #334155;">에피소드별 WAO 2020 임상 정합성 검증 내역</strong>
+          <div class="table-container" style="max-height: 200px; margin-top: 6px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>에피소드 ID</th>
+                  <th>발생일</th>
+                  <th>정합성</th>
+                  <th>WAO 기준</th>
+                  <th>오류/경고</th>
+                </tr>
+              </thead>
+              <tbody id="sysEpValBody"></tbody>
+            </table>
           </div>
-          <button class="btn" onclick="syncEpisodes()">🔄 1초 재해 복구 실행 (Rehydrate)</button>
+        </div>
+      </div>
+
+      <!-- 2. Backup Generation & Export -->
+      <div class="card">
+        <h2><span>백업 생성, 내보내기 및 재해 복구</span></h2>
+        <div class="grid-2" style="gap: 12px;">
+          <div class="condition-group" style="margin-bottom: 0;">
+            <div class="condition-title">즉시 백업 및 다운로드</div>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+              JSON 통합 백업은 환자 프로필, hist 마크다운 원본, 컨디션/식단 이력 전체와 SHA-256 무결성 해시를 포함합니다.
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm" onclick="createSnapshotBackup()">SQLite 스냅샷 생성</button>
+              <a href="/api/system/backup/export" class="btn btn-safe btn-sm">JSON 통합 백업 다운로드</a>
+              <a href="/api/system/backup/download?file=live" class="btn btn-outline btn-sm">현재 DB(.db) 다운로드</a>
+            </div>
+          </div>
+
+          <div class="condition-group" style="margin-bottom: 0;">
+            <div class="condition-title">마크다운 원본 재해 복구 (Rehydrate)</div>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+              서버의 hist/*.md 원본 파일을 파싱하여 SQLite 데이터베이스의 에피소드 테이블을 재구축합니다.
+            </p>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="syncEpisodesAndVerify()">hist 폴더 1초 재해 복구 실행</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. JSON Backup File Verification & Restore -->
+      <div class="card">
+        <h2><span>JSON 백업 파일 검증 및 복원</span></h2>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">
+          다운로드한 JSON 통합 백업 파일을 업로드하여 SHA-256 해시 무결성을 검증한 뒤 안전하게 복원할 수 있습니다. (복원 전 현재 DB 자동 스냅샷 생성)
+        </p>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <input type="file" id="backupJsonFileInput" accept=".json" style="flex: 1; min-width: 200px; padding: 6px; background: #fff;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="verifyUploadedBackupJson()">백업 파일 검증</button>
+          <button type="button" id="btnRestoreVerifiedJson" class="btn btn-danger btn-sm" disabled onclick="restoreUploadedBackupJson()">검증된 백업 복원</button>
+        </div>
+        <div id="backupVerifyResultBox" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 7px; font-size: 0.82rem;"></div>
+      </div>
+
+      <!-- 4. Server Snapshots List -->
+      <div class="card">
+        <h2>
+          <span>서버 보관 스냅샷 목록 (backups/)</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadBackupsList()">목록 갱신</button>
+        </h2>
+        <div class="table-container" style="max-height: 260px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>파일명</th>
+                <th>유형</th>
+                <th>크기</th>
+                <th>생성 일시</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody id="backupsTableBody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">보관된 스냅샷이 없습니다.</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1532,42 +1924,93 @@
   </main>
 </div>
 
+<!-- MOBILE BOTTOM NAVIGATION BAR (<= 900px) -->
+<nav class="mobile-bottom-nav" id="mobileBottomNav">
+  <div class="mobile-bottom-nav-inner" id="mobileBottomNavInner"></div>
+</nav>
+
 <script>
   let currentAnaStatus = 'NORMAL';
   let currentAsthmaStatus = 'NORMAL';
   let selectedEpisodeId = null;
+  let currentReportMode = 'summary'; // 'summary' | 'episode'
   let isTimerActive = true;
   let currentRole = localStorage.getItem('sentinel_user_role') || 'patient';
   let activeTabId = localStorage.getItem('sentinel_active_tab') || 'timer';
-  let currentReportRawMarkdown = "";
+  let cachedTimerHistory = [];
+  let editingHistoryId = null;
+  let uploadedBackupPayload = null;
 
-  // ------------------ 역할 모드 전환 (환자 vs 보호자 vs 개발자) ------------------
+  const STATUS_LABELS = {
+    NORMAL: '정상',
+    WARNING: '가려움/전조',
+    ACUTE: '급성 발작',
+    BIPHASIC_MONITOR: '이상성 관찰',
+    COUGH: '기침/답답',
+    WHEEZING: '쌕쌕거림',
+    INHALER_USED: '흡입기 사용',
+    CRITICAL: '호흡곤란'
+  };
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ------------------ 모바일 사이드바 드로어 제어 ------------------
+  function toggleMobileSidebar() {
+    const sb = document.getElementById('appSidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    const isOpen = sb.classList.toggle('mobile-open');
+    bd.classList.toggle('open', isOpen);
+  }
+  function closeMobileSidebar() {
+    document.getElementById('appSidebar').classList.remove('mobile-open');
+    document.getElementById('sidebarBackdrop').classList.remove('open');
+  }
+
+  function renderMobileBottomNav(role) {
+    const container = document.getElementById('mobileBottomNavInner');
+    const items = Array.from(document.querySelectorAll(`.nav-item[data-role="${role}"]`));
+    const shortLabels = {
+      timer: '타이머',
+      meals: '식단',
+      condition: '컨디션',
+      emergency: '응급',
+      memo: 'AI메모',
+      report: '진료보고서',
+      system: '백업/검증'
+    };
+    container.innerHTML = items.map(item => {
+      const tab = item.dataset.tab;
+      const svg = item.querySelector('svg') ? item.querySelector('svg').outerHTML : '';
+      const activeCls = (tab === activeTabId) ? 'active' : '';
+      return `
+        <button type="button" class="mobile-tab-btn ${activeCls}" onclick="switchTab('${tab}')">
+          ${svg}
+          <span>${shortLabels[tab] || tab}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  // ------------------ 역할 모드 전환 ------------------
   function switchRole(role) {
     currentRole = role;
     localStorage.setItem('sentinel_user_role', role);
 
-    const btnPatient = document.getElementById('roleBtnPatient');
-    const btnCaregiver = document.getElementById('roleBtnCaregiver');
-    const btnDeveloper = document.getElementById('roleBtnDeveloper');
-    const sidebarBanner = document.getElementById('sidebarRoleBanner');
-    const roleAvatar = document.getElementById('roleAvatar');
-    const roleTitle = document.getElementById('roleTitle');
-    const roleDesc = document.getElementById('roleDesc');
-    const patientWelcome = document.getElementById('patientWelcomeBanner');
-    const caregiverWelcome = document.getElementById('caregiverWelcomeBanner');
-    const developerWelcome = document.getElementById('developerWelcomeBanner');
+    document.getElementById('roleBtnPatient').className = 'role-btn' + (role === 'patient' ? ' active-patient' : '');
+    document.getElementById('roleBtnCaregiver').className = 'role-btn' + (role === 'caregiver' ? ' active-caregiver' : '');
+    document.getElementById('roleBtnDeveloper').className = 'role-btn' + (role === 'developer' ? ' active-developer' : '');
 
-    // 1. 상단바 버튼 상태 업데이트
-    btnPatient.className = 'role-btn' + (role === 'patient' ? ' active-patient' : '');
-    btnCaregiver.className = 'role-btn' + (role === 'caregiver' ? ' active-caregiver' : '');
-    btnDeveloper.className = 'role-btn' + (role === 'developer' ? ' active-developer' : '');
+    document.getElementById('patientWelcomeBanner').style.display = (role === 'patient') ? 'flex' : 'none';
+    document.getElementById('caregiverWelcomeBanner').style.display = (role === 'caregiver') ? 'flex' : 'none';
+    document.getElementById('developerWelcomeBanner').style.display = (role === 'developer') ? 'flex' : 'none';
 
-    // 2. 환영 배너 업데이트
-    patientWelcome.style.display = (role === 'patient') ? 'flex' : 'none';
-    caregiverWelcome.style.display = (role === 'caregiver') ? 'flex' : 'none';
-    developerWelcome.style.display = (role === 'developer') ? 'flex' : 'none';
-
-    // 3. 사이드바 메뉴 가시성 필터링 (해당 역할의 메뉴만 노출)
     const navItems = document.querySelectorAll('.nav-item');
     let firstVisibleTab = null;
     navItems.forEach(item => {
@@ -1579,25 +2022,28 @@
       }
     });
 
-    // 4. 사이드바 역할 배너 텍스트 및 클래스 업데이트
+    const sidebarBanner = document.getElementById('sidebarRoleBanner');
+    const roleAvatar = document.getElementById('roleAvatar');
+    const roleTitle = document.getElementById('roleTitle');
+    const roleDesc = document.getElementById('roleDesc');
+
     if (role === 'patient') {
       sidebarBanner.className = 'sidebar-role-card patient';
-      roleAvatar.innerText = '👩';
+      roleAvatar.innerText = 'PT';
       roleTitle.innerText = '환자 모드 (당사자)';
-      roleDesc.innerText = '식후 타이머 & 컨디션 체크 & 카톡 메모';
+      roleDesc.innerText = '식후 타이머, 식단 분석, 컨디션 체크';
     } else if (role === 'caregiver') {
       sidebarBanner.className = 'sidebar-role-card caregiver';
-      roleAvatar.innerText = '🛡️';
+      roleAvatar.innerText = 'CG';
       roleTitle.innerText = '보호자 모드 (전담 케어)';
-      roleDesc.innerText = '의사용 진료 보고서 & 에피소드 관리';
+      roleDesc.innerText = '추이 종합 보고서 및 에피소드 관리';
     } else {
       sidebarBanner.className = 'sidebar-role-card developer';
-      roleAvatar.innerText = '💻';
+      roleAvatar.innerText = 'SYS';
       roleTitle.innerText = '개발자 모드 (시스템)';
-      roleDesc.innerText = '1초 재해 복구 & DB 동기화';
+      roleDesc.innerText = '무결성 검증, 백업 및 복원';
     }
 
-    // 5. 현재 활성 탭이 해당 역할에 속하는지 확인하고 전환
     const currentTabItem = document.querySelector(`.nav-item[data-tab="${activeTabId}"][data-role="${role}"]`);
     if (!currentTabItem && firstVisibleTab) {
       switchTab(firstVisibleTab);
@@ -1610,30 +2056,32 @@
   function switchTab(tabId) {
     activeTabId = tabId;
     localStorage.setItem('sentinel_active_tab', tabId);
+    closeMobileSidebar();
 
-    // 사이드바 버튼 active 갱신
     document.querySelectorAll('.nav-item').forEach(btn => {
-      if (btn.getAttribute('data-tab') === tabId) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
     });
-
-    // 뷰 섹션 표시/숨김
     document.querySelectorAll('.view-pane').forEach(pane => {
       pane.classList.remove('active-view');
     });
     const targetPane = document.getElementById(`view-${tabId}`);
-    if (targetPane) {
-      targetPane.classList.add('active-view');
-    }
+    if (targetPane) targetPane.classList.add('active-view');
 
-    // 탭별 추가 로드
+    renderMobileBottomNav(currentRole);
+
     if (tabId === 'report') {
-      loadEpisodes();
+      refreshCurrentReport();
     } else if (tabId === 'timer') {
       loadTimerHistory();
+      loadQuickMealChips();
+    } else if (tabId === 'meals') {
+      loadTimerHistory();
+      loadMealAnalytics();
+    } else if (tabId === 'condition') {
+      loadConditionHistory();
+    } else if (tabId === 'system') {
+      runSystemVerify();
+      loadBackupsList();
     }
   }
 
@@ -1641,20 +2089,56 @@
   function copyBriefingScript() {
     const text = document.getElementById('briefingScriptText').innerText.trim();
     navigator.clipboard.writeText(text).then(() => {
-      alert('📋 119 구급대원 브리핑 멘트가 복사되었습니다!');
+      alert('119 구급대원 브리핑 멘트가 복사되었습니다.');
     }).catch(() => {
       alert(text);
     });
   }
 
-  // ------------------ 일자별 기록 직접 수정 기능 ------------------
+  // ------------------ 의사용 보고서 모드 전환 (추이 종합 vs 일자별 상세) ------------------
+  function switchReportMode(mode) {
+    currentReportMode = mode;
+    document.getElementById('tabBtnSummaryReport').classList.toggle('active', mode === 'summary');
+    document.getElementById('tabBtnEpisodeReport').classList.toggle('active', mode === 'episode');
+    document.getElementById('episodeSelectorCard').style.display = (mode === 'episode') ? 'block' : 'none';
+    document.getElementById('btnEditEpisodeTop').style.display = (mode === 'episode') ? 'inline-flex' : 'none';
+    if (mode === 'summary') {
+      document.getElementById('episodeEditArea').style.display = 'none';
+      loadSummaryReport();
+    } else {
+      loadEpisodes();
+    }
+  }
+
+  function refreshCurrentReport() {
+    if (currentReportMode === 'summary') {
+      loadSummaryReport();
+    } else {
+      loadEpisodes();
+    }
+  }
+
+  function loadSummaryReport() {
+    fetch('/api/report/summary')
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(text => {
+        document.getElementById('reportBox').innerHTML = renderMedicalReportHtml(text, '누적 추이 종합 보고서');
+      })
+      .catch(err => {
+        document.getElementById('reportBox').innerHTML = `<div style="color: var(--danger); padding: 16px;">추이 종합 보고서를 불러오지 못했습니다: ${escapeHtml(err.message)}</div>`;
+      });
+  }
+
+  // ------------------ 일자별 기록 직접 수정 ------------------
   function startEditEpisode() {
     if (!selectedEpisodeId) {
       alert('수정할 에피소드를 먼저 선택해 주세요.');
       return;
     }
-
-    fetch(`/api/episode/raw?episode_id=${selectedEpisodeId}`)
+    fetch(`/api/episode/raw?episode_id=${encodeURIComponent(selectedEpisodeId)}`)
       .then(r => {
         if (!r.ok) throw new Error('파일을 불러오지 못했습니다.');
         return r.json();
@@ -1679,19 +2163,15 @@
       alert('내용이 비어있습니다.');
       return;
     }
-
     fetch('/api/save-episode', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        markdown: updatedMarkdown,
-        date_key: selectedEpisodeId
-      })
+      body: JSON.stringify({ markdown: updatedMarkdown, date_key: selectedEpisodeId })
     })
     .then(r => r.json())
     .then(res => {
       if (res.status === 'success') {
-        alert(`✅ [수정 완료] ${res.saved_file} 에 저장되고 SQLite DB에 즉시 재적재되었습니다!`);
+        alert(`[수정 완료] ${res.saved_file} 저장 및 SQLite DB 재적재가 완료되었습니다.`);
         document.getElementById('episodeEditArea').style.display = 'none';
         loadEpisodes();
       } else {
@@ -1701,59 +2181,111 @@
     .catch(err => alert('수정 통신 오류: ' + err));
   }
 
-  // ------------------ 의사용 진료 보고서 A4 아름다운 HTML 렌더러 ------------------
-  function renderMedicalReportHtml(md) {
+  // ------------------ 공식 서류형 임상 보고서 HTML 렌더러 (표 깨짐 완전 수정 + 2단 메타표) ------------------
+  function renderMedicalReportHtml(md, docLabel) {
     if (!md || md.trim().length === 0) {
-      return '<div style="color: var(--text-muted); padding: 30px; text-align: center;">등록된 진료 기록이 없습니다.</div>';
+      return '<div style="color: var(--text-muted); padding: 24px; text-align: center;">등록된 진료 기록이 없습니다.</div>';
     }
 
-    let lines = md.split('\n');
-    let html = [];
+    const lines = md.split(/\r?\n/);
+    const html = [];
     let inTable = false;
     let tableRows = [];
+    let metaRows = [];
+    let orderedListItems = [];
+
+    function formatInline(text) {
+      let safe = escapeHtml(text).replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+      return safe
+        .replace(/\[첨부됨\]/g, '<span class="med-badge-inline med-badge-safe">사진 첨부</span>')
+        .replace(/\[없음\]/g, '<span style="color:#64748b;">미첨부</span>')
+        .replace(/\[[xX]\]/g, '<span class="chk-box chk-checked" title="체크됨">V</span>')
+        .replace(/\[\s?\]/g, '<span class="chk-box chk-unchecked" title="미체크"></span>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>');
+    }
+
+    function flushMetaRows() {
+      if (metaRows.length === 0) return;
+      html.push('<table class="med-meta-table"><tbody>');
+      for (let i = 0; i < metaRows.length; i += 2) {
+        const a = metaRows[i];
+        const b = metaRows[i + 1];
+        if (b) {
+          html.push(`<tr><th>${formatInline(a.k)}</th><td>${formatInline(a.v)}</td><th>${formatInline(b.k)}</th><td>${formatInline(b.v)}</td></tr>`);
+        } else {
+          html.push(`<tr><th>${formatInline(a.k)}</th><td colspan="3">${formatInline(a.v)}</td></tr>`);
+        }
+      }
+      html.push('</tbody></table>');
+      metaRows = [];
+    }
+
+    function flushOrderedList() {
+      if (orderedListItems.length === 0) return;
+      html.push('<ol class="med-ol">' + orderedListItems.map(item => `<li>${formatInline(item)}</li>`).join('') + '</ol>');
+      orderedListItems = [];
+    }
+
+    function parseMarkdownTableRow(rawRow) {
+      let trimmed = rawRow.trim();
+      if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+      if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+      return trimmed.split('|').map(c => c.trim());
+    }
+
+    function isSeparatorRow(rawRow) {
+      const stripped = rawRow.replace(/[\s|:-]/g, '');
+      return stripped.length === 0 && rawRow.includes('-');
+    }
 
     function flushTable() {
-      if (!inTable) return;
-      html.push('<div class="report-table-wrapper"><table class="med-table">');
-      tableRows.forEach((row, idx) => {
-        let cells = row.split('|').map(c => c.trim()).filter((c, i, arr) => i > 0 && i < arr.length);
-        if (cells.some(c => c.startsWith('---') || c.startsWith(':---'))) return;
+      if (!inTable || tableRows.length === 0) return;
+      const validRows = tableRows.filter(r => !isSeparatorRow(r));
+      if (validRows.length === 0) {
+        inTable = false;
+        tableRows = [];
+        return;
+      }
 
-        if (idx === 0) {
-          html.push('<thead><tr>' + cells.map(c => `<th>${formatInline(c)}</th>`).join('') + '</tr></thead><tbody>');
-        } else {
-          html.push('<tr>' + cells.map(c => {
-            let formatted = formatInline(c);
-            if (c.includes('심각') || c.includes('위험')) {
-              formatted = `<span class="pill pill-danger">${formatted}</span>`;
-            } else if (c.includes('주의')) {
-              formatted = `<span class="pill pill-warning">${formatted}</span>`;
-            } else if (c.includes('충족') || c.includes('정상') || c.includes('투여')) {
-              formatted = `<span class="pill pill-safe">${formatted}</span>`;
-            }
-            return `<td>${formatted}</td>`;
-          }).join('') + '</tr>');
+      const headerCells = parseMarkdownTableRow(validRows[0]);
+      const colCount = headerCells.length;
+
+      html.push('<div class="report-table-wrapper"><table class="med-table">');
+      html.push('<thead><tr>' + headerCells.map(c => `<th>${formatInline(c)}</th>`).join('') + '</tr></thead><tbody>');
+
+      for (let rIdx = 1; rIdx < validRows.length; rIdx++) {
+        let cells = parseMarkdownTableRow(validRows[rIdx]);
+        while (cells.length < colCount) cells.push('');
+        if (cells.length > colCount) {
+          cells = cells.slice(0, colCount - 1).concat([cells.slice(colCount - 1).join(' / ')]);
         }
-      });
+        html.push('<tr>' + cells.map(c => {
+          let formatted = formatInline(c);
+          const plain = c.replace(/\*/g, '').trim();
+          if (plain.includes('심각') || plain.includes('위험') || plain.includes('저혈압 쇼크')) {
+            formatted = `<span class="med-badge-inline med-badge-danger">${formatted}</span>`;
+          } else if (plain.includes('주의') || plain.includes('소화기 증상')) {
+            formatted = `<span class="med-badge-inline med-badge-warning">${formatted}</span>`;
+          } else if (plain === '정상' || plain.startsWith('투여') || plain.includes('적절 대응')) {
+            formatted = `<span class="med-badge-inline med-badge-safe">${formatted}</span>`;
+          }
+          return `<td>${formatted}</td>`;
+        }).join('') + '</tr>');
+      }
       html.push('</tbody></table></div>');
       inTable = false;
       tableRows = [];
     }
 
-    function formatInline(text) {
-      return text
-        .replace(/\[첨부됨\]/g, '<span class="pill pill-safe">📷 사진 첨부</span>')
-        .replace(/\[없음\]/g, '<span style="color:#94a3b8;">미첨부</span>')
-        .replace(/\[[xX]\]/g, '<span class="chk-box chk-checked" title="선택됨 (체크)">✓</span>')
-        .replace(/\[\s?\]/g, '<span class="chk-box chk-unchecked" title="선택안됨 (미체크)"></span>')
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.*?)\*/g, '<em>$1</em>');
-    }
+    const todayLabel = new Date().toISOString().slice(0, 10);
 
     for (let i = 0; i < lines.length; i++) {
-      let line = lines[i].trim();
+      const line = lines[i].trim();
 
       if (line.startsWith('|')) {
+        flushMetaRows();
+        flushOrderedList();
         inTable = true;
         tableRows.push(line);
         continue;
@@ -1761,55 +2293,66 @@
         flushTable();
       }
 
+      const bulletKvMatch = line.match(/^\*\s+\*\*(.+?):\*\*\s*(.*)$/);
+      if (bulletKvMatch) {
+        flushOrderedList();
+        metaRows.push({ k: bulletKvMatch[1].trim(), v: bulletKvMatch[2].trim() });
+        continue;
+      } else {
+        flushMetaRows();
+      }
+
+      const olMatch = line.match(/^\d+\.\s+(.*)$/);
+      if (olMatch) {
+        orderedListItems.push(olMatch[1].trim());
+        continue;
+      } else {
+        flushOrderedList();
+      }
+
       if (line.startsWith('# ')) {
-        let title = line.substring(2).trim();
+        const title = line.substring(2).trim();
         html.push(`
           <div class="med-report-header">
-            <div class="med-report-emblem">🏥 임상 진료 경과 요약서 (전문의 제출용)</div>
-            <h1 class="med-report-title">${formatInline(title)}</h1>
+            <div>
+              <div class="med-report-emblem">CLINICAL SUMMARY DOCUMENT | ${escapeHtml(docLabel || '전문의 진료 참고용')}</div>
+              <h1 class="med-report-title">${formatInline(title)}</h1>
+            </div>
+            <div class="med-report-meta-stamp">
+              출력 기준일: ${todayLabel}<br>
+              판정 기준: WAO 2020
+            </div>
           </div>
         `);
       } else if (line.startsWith('> ')) {
-        let quote = line.substring(2).trim();
-        html.push(`
-          <div class="med-doctor-notice">
-            <div class="notice-icon">👨‍⚕️</div>
-            <div>${formatInline(quote)}</div>
-          </div>
-        `);
+        html.push(`<div class="med-doctor-notice">${formatInline(line.substring(2).trim())}</div>`);
       } else if (line.startsWith('## ')) {
-        let h2 = line.substring(3).trim();
-        html.push(`<h2 class="med-h2">${formatInline(h2)}</h2>`);
+        html.push(`<h2 class="med-h2">${formatInline(line.substring(3).trim())}</h2>`);
       } else if (line.startsWith('### ')) {
-        let h3 = line.substring(4).trim();
-        html.push(`<h3 class="med-h3">${formatInline(h3)}</h3>`);
+        html.push(`<h3 class="med-h3">${formatInline(line.substring(4).trim())}</h3>`);
       } else if (line.startsWith('* ')) {
-        let bullet = line.substring(2).trim();
-        if (bullet.includes(':')) {
-          let parts = bullet.split(':');
-          let key = parts[0].trim();
-          let val = parts.slice(1).join(':').trim();
-          html.push(`
-            <div class="med-info-row">
-              <span class="med-info-key">${formatInline(key)}</span>
-              <span class="med-info-val">${formatInline(val)}</span>
-            </div>
-          `);
-        } else {
-          html.push(`<div class="med-bullet">• ${formatInline(bullet)}</div>`);
-        }
+        html.push(`<div class="med-bullet">- ${formatInline(line.substring(2).trim())}</div>`);
       } else if (line === '---') {
-        html.push('<div class="med-divider"></div>');
+        // 섹션 제목 박스가 이미 시각적 구분을 제공하므로 과도한 여백/선 최소화
       } else if (line.length > 0) {
-        html.push(`<p style="margin-bottom: 8px;">${formatInline(line)}</p>`);
+        html.push(`<p style="margin: 4px 0;">${formatInline(line)}</p>`);
       }
     }
 
-    if (inTable) flushTable();
+    flushTable();
+    flushMetaRows();
+    flushOrderedList();
     return html.join('');
   }
 
-  // ------------------ 타이머 지속성 및 로컬스토리지 복원 ------------------
+  // ------------------ 타이머 지속성 및 목표 시간 계산 ------------------
+  function formatTargetDateTime(targetDate, nowDate) {
+    const isTomorrow = targetDate.getDate() !== nowDate.getDate();
+    const h = String(targetDate.getHours()).padStart(2, '0');
+    const m = String(targetDate.getMinutes()).padStart(2, '0');
+    return (isTomorrow ? '익일 ' : '오늘 ') + `${h}:${m}`;
+  }
+
   function initTimerState() {
     const savedMeal = localStorage.getItem('sentinel_meal_time');
     const savedSafe = localStorage.getItem('sentinel_safe_hours');
@@ -1832,17 +2375,11 @@
     document.getElementById('algShrimp').checked = savedShrimp;
     document.getElementById('algEgg').checked = savedEgg;
 
-    if (savedActive === 'false') {
-      isTimerActive = false;
-      renderStoppedTimer();
-    } else {
-      isTimerActive = true;
-      calcTimer();
-    }
-
+    isTimerActive = (savedActive !== 'false');
+    if (!isTimerActive) renderStoppedTimer();
+    else calcTimer();
     updateMealBadge();
 
-    // 서버 활성 타이머 상태와 동기화
     fetch('/api/timer/active')
       .then(r => r.json())
       .then(data => {
@@ -1851,7 +2388,7 @@
           document.getElementById('safeHoursSlider').value = data.safe_hours || 4.0;
           document.getElementById('safeHoursVal').innerText = parseFloat(data.safe_hours || 4.0).toFixed(1) + '시간';
           if (data.meal_type) document.getElementById('mealTypeSelect').value = data.meal_type;
-          if (data.meal_desc) document.getElementById('mealDescInput').value = data.meal_desc;
+          if (data.meal_desc !== undefined) document.getElementById('mealDescInput').value = data.meal_desc;
 
           const tags = data.allergen_tags || [];
           document.getElementById('algWheat').checked = tags.includes('밀가루');
@@ -1877,17 +2414,81 @@
     localStorage.setItem('sentinel_timer_active', isTimerActive ? 'true' : 'false');
   }
 
+  function getSelectedAllergens() {
+    const arr = [];
+    if (document.getElementById('algWheat').checked) arr.push('밀가루');
+    if (document.getElementById('algShrimp').checked) arr.push('새우');
+    if (document.getElementById('algEgg').checked) arr.push('계란');
+    return arr;
+  }
+
   function updateMealBadge() {
     const type = document.getElementById('mealTypeSelect').value;
     const desc = document.getElementById('mealDescInput').value.trim();
+    const row = document.getElementById('timerMealRow');
     const badge = document.getElementById('timerMealInfo');
-    if (desc) {
-      badge.style.display = 'inline-block';
-      badge.innerText = `🍽️ [${type}] ${desc}`;
-    } else {
-      badge.style.display = 'inline-block';
-      badge.innerText = `🍽️ [${type}] 식사 기록 중`;
+    if (!isTimerActive) {
+      row.style.display = 'none';
+      return;
     }
+    row.style.display = 'flex';
+    const algs = getSelectedAllergens();
+    const algSuffix = algs.length ? ` | 알레르겐: ${algs.join(', ')}` : '';
+    badge.innerText = desc ? `[${type}] ${desc}${algSuffix}` : `[${type}] 메뉴 미기재${algSuffix}`;
+  }
+
+  // Requirement #1: 활성 타이머 식단 인라인 수정
+  function openActiveMealEdit() {
+    document.getElementById('editActiveMealType').value = document.getElementById('mealTypeSelect').value;
+    document.getElementById('editActiveMealDesc').value = document.getElementById('mealDescInput').value;
+    document.getElementById('editActiveAlgWheat').checked = document.getElementById('algWheat').checked;
+    document.getElementById('editActiveAlgShrimp').checked = document.getElementById('algShrimp').checked;
+    document.getElementById('editActiveAlgEgg').checked = document.getElementById('algEgg').checked;
+    document.getElementById('activeMealEditPanel').style.display = 'block';
+    document.getElementById('editActiveMealDesc').focus();
+  }
+
+  function closeActiveMealEdit() {
+    document.getElementById('activeMealEditPanel').style.display = 'none';
+  }
+
+  function saveActiveMealEdit() {
+    document.getElementById('mealTypeSelect').value = document.getElementById('editActiveMealType').value;
+    document.getElementById('mealDescInput').value = document.getElementById('editActiveMealDesc').value.trim();
+    document.getElementById('algWheat').checked = document.getElementById('editActiveAlgWheat').checked;
+    document.getElementById('algShrimp').checked = document.getElementById('editActiveAlgShrimp').checked;
+    document.getElementById('algEgg').checked = document.getElementById('editActiveAlgEgg').checked;
+    closeActiveMealEdit();
+    updateCurrentTimerOnly();
+  }
+
+  function updateCurrentTimerOnly() {
+    const mealTimeVal = document.getElementById('mealTimeInput').value;
+    if (!mealTimeVal) {
+      alert('식사 종료 시각을 입력해 주세요.');
+      return;
+    }
+    isTimerActive = true;
+    saveTimerToLocalStorage();
+    updateMealBadge();
+    calcTimer();
+
+    const payload = {
+      meal_time: mealTimeVal,
+      safe_hours: parseFloat(document.getElementById('safeHoursSlider').value),
+      allergen_tags: getSelectedAllergens(),
+      meal_type: document.getElementById('mealTypeSelect').value,
+      meal_desc: document.getElementById('mealDescInput').value.trim(),
+      sync_history: true
+    };
+    fetch('/api/timer/active', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(() => {
+      loadTimerHistory();
+      loadQuickMealChips();
+    }).catch(() => {});
   }
 
   function onMealTimeChange() {
@@ -1895,19 +2496,17 @@
     saveTimerToLocalStorage();
     calcTimer();
   }
-
   function onAllergenChange() {
     saveTimerToLocalStorage();
+    updateMealBadge();
     calcTimer();
   }
-
   function updateSafeHourLabel() {
     const val = document.getElementById('safeHoursSlider').value;
     document.getElementById('safeHoursVal').innerText = parseFloat(val).toFixed(1) + '시간';
     saveTimerToLocalStorage();
     calcTimer();
   }
-
   function setNowMeal() {
     const now = new Date();
     const h = String(now.getHours()).padStart(2, '0');
@@ -1922,7 +2521,7 @@
   function startTimerManual() {
     const mealTimeVal = document.getElementById('mealTimeInput').value;
     if (!mealTimeVal) {
-      alert('⚠️ 식사 종료 시각 [필수]을 입력해 주세요! (지금 식사를 마쳤다면 [방금 식사함] 버튼을 누르세요)');
+      alert('식사 종료 시각(필수)을 입력해 주세요.');
       document.getElementById('mealTimeInput').focus();
       return;
     }
@@ -1932,13 +2531,9 @@
     updateMealBadge();
     calcTimer();
 
-    const allergens = [];
-    if (document.getElementById('algWheat').checked) allergens.push('밀가루');
-    if (document.getElementById('algShrimp').checked) allergens.push('새우');
-    if (document.getElementById('algEgg').checked) allergens.push('계란');
-
+    const allergens = getSelectedAllergens();
     const payload = {
-      meal_time: document.getElementById('mealTimeInput').value,
+      meal_time: mealTimeVal,
       safe_hours: parseFloat(document.getElementById('safeHoursSlider').value),
       allergen_tags: allergens,
       meal_type: document.getElementById('mealTypeSelect').value,
@@ -1949,39 +2544,44 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
+    }).then(() => {
+      return fetch('/api/timer/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          meal_time: payload.meal_time,
+          safe_hours: payload.safe_hours,
+          allergen_tags: allergens,
+          meal_type: payload.meal_type,
+          meal_desc: payload.meal_desc,
+          zone: document.getElementById('timerZone').innerText,
+          message: document.getElementById('timerDesc').innerText
+        })
+      });
+    }).then(() => {
+      loadTimerHistory();
+      loadQuickMealChips();
     }).catch(() => {});
-
-    // 이력에도 기록
-    fetch('/api/timer/history', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        meal_time: payload.meal_time,
-        safe_hours: payload.safe_hours,
-        allergen_tags: allergens,
-        meal_type: payload.meal_type,
-        meal_desc: payload.meal_desc,
-        zone: document.getElementById('timerZone').innerText,
-        message: document.getElementById('timerDesc').innerText
-      })
-    }).then(() => loadTimerHistory()).catch(() => {});
   }
 
   function resetTimerScreenOnly() {
     isTimerActive = false;
     saveTimerToLocalStorage();
     renderStoppedTimer();
-
     fetch('/api/timer/reset', { method: 'POST' }).catch(() => {});
   }
 
   function renderStoppedTimer() {
-    const card = document.getElementById('timerCard');
-    card.className = 'timer-display timer-stopped';
-    document.getElementById('timerZone').innerText = '⏸️ 타이머 정지됨';
+    document.getElementById('timerCard').className = 'timer-display timer-stopped';
+    document.getElementById('timerZone').innerText = '타이머 정지됨';
     document.getElementById('timerClock').innerText = '--:--:--';
-    document.getElementById('timerDesc').innerText = '식사 시간을 입력하고 [타이머 가동]을 누르세요.';
-    document.getElementById('timerMealInfo').style.display = 'none';
+    document.getElementById('timerMealStartLabel').innerText = '--:--';
+    document.getElementById('timerDangerEndLabel').innerText = '--:--';
+    document.getElementById('timerTargetEndLabel').innerText = '--:--';
+    document.getElementById('timerTotalHoursLabel').innerText = '-';
+    document.getElementById('timerProgressFill').style.width = '0%';
+    document.getElementById('timerDesc').innerText = '식사 종료 시각을 입력하고 [타이머 가동 및 이력 저장]을 누르세요.';
+    document.getElementById('timerMealRow').style.display = 'none';
     document.getElementById('allergenAlert').style.display = 'none';
     const badge = document.getElementById('navTimerBadge');
     badge.className = 'nav-badge';
@@ -1995,37 +2595,51 @@
     }
 
     const mealVal = document.getElementById('mealTimeInput').value;
+    if (!mealVal) return;
+
     const safeHours = parseFloat(document.getElementById('safeHoursSlider').value);
-    const hasWheat = document.getElementById('algWheat').checked;
-    const hasShrimp = document.getElementById('algShrimp').checked;
-    const hasEgg = document.getElementById('algEgg').checked;
+    const hasAllergen = document.getElementById('algWheat').checked ||
+                        document.getElementById('algShrimp').checked ||
+                        document.getElementById('algEgg').checked;
     const isCold = document.getElementById('cofCold').checked;
     const isPeriod = document.getElementById('cofPeriod').checked;
+    const isNsaids = document.getElementById('cofNsaids').checked;
 
     let buffer = 0.0;
-    const hasAllergen = (hasWheat || hasShrimp || hasEgg);
     if (hasAllergen) buffer += 1.0;
-    if (isCold || isPeriod) buffer += 0.5;
+    if (isCold || isPeriod || isNsaids) buffer += 0.5;
 
     document.getElementById('allergenAlert').style.display = hasAllergen ? 'block' : 'none';
 
     const [mealH, mealM] = mealVal.split(':').map(Number);
     const now = new Date();
     let mealTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), mealH, mealM, 0);
-
-    if (mealTime > now) {
-      mealTime.setDate(mealTime.getDate() - 1);
-    }
+    if (mealTime > now) mealTime.setDate(mealTime.getDate() - 1);
 
     const elapsedSeconds = (now - mealTime) / 1000;
     const elapsedHours = elapsedSeconds / 3600;
     const effectiveSafeHours = safeHours + buffer;
-    const remainingSeconds = Math.max(0, (effectiveSafeHours * 3600) - elapsedSeconds);
+    const totalTargetSeconds = effectiveSafeHours * 3600;
+    const remainingSeconds = Math.max(0, totalTargetSeconds - elapsedSeconds);
 
     const remH = String(Math.floor(remainingSeconds / 3600)).padStart(2, '0');
     const remM = String(Math.floor((remainingSeconds % 3600) / 60)).padStart(2, '0');
     const remS = String(Math.floor(remainingSeconds % 60)).padStart(2, '0');
     document.getElementById('timerClock').innerText = `${remH}:${remM}:${remS}`;
+
+    // Requirement #7: 목표 완료 시각 및 2시간 극위험 종료 시각 표시
+    const dangerEndTime = new Date(mealTime.getTime() + 2 * 3600 * 1000);
+    const targetSafeTime = new Date(mealTime.getTime() + effectiveSafeHours * 3600 * 1000);
+
+    document.getElementById('timerMealStartLabel').innerText = mealVal;
+    document.getElementById('timerDangerEndLabel').innerText = formatTargetDateTime(dangerEndTime, now);
+    document.getElementById('timerTargetEndLabel').innerText = formatTargetDateTime(targetSafeTime, now);
+    document.getElementById('timerTotalHoursLabel').innerText =
+      buffer > 0 ? `${effectiveSafeHours.toFixed(1)}h (기본 ${safeHours.toFixed(1)} + 가산 ${buffer.toFixed(1)})` : `${effectiveSafeHours.toFixed(1)}시간`;
+    document.getElementById('timerProgressEndLabel').innerText = `목표 ${formatTargetDateTime(targetSafeTime, now)}`;
+
+    const pct = Math.min(100, Math.max(0, (elapsedSeconds / totalTargetSeconds) * 100));
+    document.getElementById('timerProgressFill').style.width = pct.toFixed(1) + '%';
 
     const card = document.getElementById('timerCard');
     const zoneEl = document.getElementById('timerZone');
@@ -2034,59 +2648,167 @@
 
     if (elapsedHours < 2.0) {
       card.className = 'timer-display timer-danger';
-      zoneEl.innerText = '🚨 극위험 구간 (DANGER)';
-      descEl.innerText = '소화 초기 단계. 댄스/러닝 등 땀 배출 운동 절대 금지!';
+      zoneEl.innerText = '극위험 구간 (DANGER) - 절대 운동 금지';
+      descEl.innerText = '소화 초기 단계입니다. 댄스, 러닝 등 땀이 나는 활동을 절대 금지하세요.';
       navBadge.className = 'nav-badge badge-danger';
       navBadge.innerText = 'DANGER';
     } else if (elapsedHours < effectiveSafeHours) {
       card.className = 'timer-display timer-caution';
-      zoneEl.innerText = '⚠️ 운동 주의 구간 (CAUTION)';
-      descEl.innerText = '가벼운 보행만 가능. 심박수 상승 및 유산소 운동 금지!';
+      zoneEl.innerText = '운동 주의 구간 (CAUTION)';
+      descEl.innerText = '가벼운 보행만 가능합니다. 심박수 상승 및 유산소 운동은 목표 시각까지 피하세요.';
       navBadge.className = 'nav-badge badge-warning';
       navBadge.innerText = 'CAUTION';
     } else {
       card.className = 'timer-display timer-safe';
-      zoneEl.innerText = '✅ 안전 구간 (SAFE)';
-      descEl.innerText = '소화 안전 시간 경과. 정상 활동 가능';
+      zoneEl.innerText = '안전 구간 (SAFE)';
+      descEl.innerText = '권장 소화 안전 시간이 경과했습니다. 정상적인 활동이 가능합니다.';
       navBadge.className = 'nav-badge badge-safe';
       navBadge.innerText = 'SAFE';
     }
+    updateMealBadge();
   }
 
-  // ------------------ 타이머 이력 토글 및 로드/삭제 ------------------
+  // ------------------ 타이머 및 식단 이력 (조회 / 인라인 수정 / 삭제) ------------------
   function toggleTimerHistory() {
     const el = document.getElementById('historyTableContainer');
     el.style.display = (el.style.display === 'none') ? 'block' : 'none';
-    if (el.style.display === 'block') {
-      loadTimerHistory();
-    }
   }
 
   function loadTimerHistory() {
-    fetch('/api/timer/history')
+    fetch('/api/timer/history?limit=100')
       .then(r => r.json())
       .then(logs => {
-        document.getElementById('historyCount').innerText = logs.length;
-        const tbody = document.getElementById('historyTableBody');
-        if (!logs || logs.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">이력이 없습니다.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = logs.map(l => `
-          <tr>
-            <td><strong>[${l.meal_type || '식사'}]</strong> ${l.meal_desc || '-'}</td>
-            <td>${l.meal_time}</td>
-            <td>${l.safe_hours}시간</td>
-            <td>${(l.allergen_tags && l.allergen_tags.length) ? l.allergen_tags.join(', ') : '없음'}</td>
-            <td><button class="btn-sm-del" onclick="deleteTimerHistory(${l.id})">삭제</button></td>
-          </tr>
-        `).join('');
+        cachedTimerHistory = logs || [];
+        document.getElementById('historyCount').innerText = cachedTimerHistory.length;
+        document.getElementById('navMealsBadge').innerText = cachedTimerHistory.length;
+        renderTimerHistoryTable();
+        renderFilteredMealsTable();
       }).catch(() => {});
+  }
+
+  function renderMealHistoryRow(l, tablePrefix) {
+    const tags = l.allergen_tags || [];
+    const recDate = l.recorded_at ? String(l.recorded_at).slice(5, 16).replace('T', ' ') : '-';
+
+    if (editingHistoryId === `${tablePrefix}_${l.id}`) {
+      return `
+        <tr style="background: #eff6ff;">
+          <td>${escapeHtml(recDate)}</td>
+          <td>
+            <div style="display:flex; gap:4px; min-width:200px;">
+              <select id="edType_${tablePrefix}_${l.id}" style="width:88px; padding:4px; font-size:0.78rem;">
+                ${['아침','점심','저녁','간식/야식'].map(t => `<option value="${t}" ${l.meal_type===t?'selected':''}>${t}</option>`).join('')}
+              </select>
+              <input type="text" id="edDesc_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_desc || '')}" placeholder="식단 메뉴" style="padding:4px 6px; font-size:0.78rem;">
+            </div>
+          </td>
+          <td><input type="time" id="edTime_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:100px; padding:4px; font-size:0.78rem;"></td>
+          <td><input type="number" step="0.5" min="2" max="6" id="edHrs_${tablePrefix}_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;"></td>
+          <td style="white-space:nowrap;">
+            <label style="display:inline-flex; margin-right:6px; font-size:0.75rem;"><input type="checkbox" id="edW_${tablePrefix}_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
+            <label style="display:inline-flex; margin-right:6px; font-size:0.75rem;"><input type="checkbox" id="edS_${tablePrefix}_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
+            <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edE_${tablePrefix}_${l.id}" ${tags.includes('계란')?'checked':''}>계란</label>
+          </td>
+          <td style="white-space:nowrap;">
+            <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="saveHistoryRowEdit(${l.id}, '${tablePrefix}')">저장</button>
+            <button class="btn-sm-del" style="background:#e2e8f0; color:#334155;" onclick="cancelHistoryRowEdit()">취소</button>
+          </td>
+        </tr>
+      `;
+    }
+
+    const algHtml = tags.length
+      ? tags.map(t => `<span class="pill pill-danger" style="margin-right:3px;">${escapeHtml(t)}</span>`).join('')
+      : '<span style="color:var(--text-muted);">없음</span>';
+
+    if (tablePrefix === 'full') {
+      return `
+        <tr>
+          <td style="white-space:nowrap;">${escapeHtml(recDate)}</td>
+          <td><span class="pill pill-neutral">${escapeHtml(l.meal_type || '식사')}</span></td>
+          <td>${escapeHtml(l.meal_desc || '-')}</td>
+          <td style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
+          <td style="white-space:nowrap;">${l.safe_hours}시간</td>
+          <td>${algHtml}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-sm-edit" onclick="startHistoryRowEdit(${l.id}, 'full')">수정</button>
+            <button class="btn-sm-del" onclick="deleteTimerHistory(${l.id})">삭제</button>
+          </td>
+        </tr>
+      `;
+    }
+
+    return `
+      <tr>
+        <td style="white-space:nowrap;">${escapeHtml(recDate)}</td>
+        <td><strong>[${escapeHtml(l.meal_type || '식사')}]</strong> ${escapeHtml(l.meal_desc || '-')}</td>
+        <td style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
+        <td style="white-space:nowrap;">${l.safe_hours}시간</td>
+        <td>${algHtml}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn-sm-edit" onclick="startHistoryRowEdit(${l.id}, 'timer')">수정</button>
+          <button class="btn-sm-del" onclick="deleteTimerHistory(${l.id})">삭제</button>
+        </td>
+      </tr>
+    `;
+  }
+
+  function renderTimerHistoryTable() {
+    const tbody = document.getElementById('historyTableBody');
+    if (!cachedTimerHistory.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">이력이 없습니다.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = cachedTimerHistory.slice(0, 15).map(l => renderMealHistoryRow(l, 'timer')).join('');
+  }
+
+  function startHistoryRowEdit(id, prefix) {
+    editingHistoryId = `${prefix}_${id}`;
+    if (prefix === 'timer') renderTimerHistoryTable();
+    else renderFilteredMealsTable();
+  }
+
+  function cancelHistoryRowEdit() {
+    editingHistoryId = null;
+    renderTimerHistoryTable();
+    renderFilteredMealsTable();
+  }
+
+  function saveHistoryRowEdit(id, prefix) {
+    const tags = [];
+    if (document.getElementById(`edW_${prefix}_${id}`).checked) tags.push('밀가루');
+    if (document.getElementById(`edS_${prefix}_${id}`).checked) tags.push('새우');
+    if (document.getElementById(`edE_${prefix}_${id}`).checked) tags.push('계란');
+
+    const payload = {
+      id: id,
+      meal_type: document.getElementById(`edType_${prefix}_${id}`).value,
+      meal_desc: document.getElementById(`edDesc_${prefix}_${id}`).value.trim(),
+      meal_time: document.getElementById(`edTime_${prefix}_${id}`).value,
+      safe_hours: parseFloat(document.getElementById(`edHrs_${prefix}_${id}`).value) || 4.0,
+      allergen_tags: tags
+    };
+
+    fetch('/api/timer/history/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.status === 'updated') {
+        editingHistoryId = null;
+        loadTimerHistory();
+        loadMealAnalytics();
+        initTimerState();
+      } else {
+        alert('수정에 실패했습니다.');
+      }
+    }).catch(err => alert('수정 오류: ' + err));
   }
 
   function deleteTimerHistory(id) {
     if (!confirm('이 식단/타이머 기록을 삭제하시겠습니까?')) return;
-
     fetch('/api/timer/history/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2096,140 +2818,269 @@
     .then(res => {
       if (res.status === 'deleted') {
         loadTimerHistory();
+        loadMealAnalytics();
       } else {
         alert('삭제 실패');
       }
     }).catch(err => alert('삭제 오류: ' + err));
   }
 
-  // ------------------ 자연어 메모 AI 변환 및 저장 ------------------
-  function convertMemo() {
-    const text = document.getElementById('memoTextInput').value.trim();
-    if (!text) {
-      alert('변환할 메모 내용을 입력해 주세요.');
-      return;
-    }
-
-    const dateVal = document.getElementById('memoDateInput').value;
-    let incidentDate = "";
-    if (dateVal) {
-      const parts = dateVal.split('-');
-      incidentDate = `${parts[0]}년 ${parseInt(parts[1])}월 ${parseInt(parts[2])}일`;
-    }
-
-    const btn = event.target;
-    btn.innerText = '⏳ AI 임상 변환 중...';
-    btn.disabled = true;
-
-    fetch('/api/convert-memo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        memo_text: text,
-        incident_date: incidentDate
-      })
-    })
-    .then(r => r.json())
-    .then(data => {
-      btn.innerText = '✨ AI 표준 임상 템플릿으로 변환하기';
-      btn.disabled = false;
-
-      if (data.markdown) {
-        document.getElementById('memoResultArea').style.display = 'block';
-        document.getElementById('convertedMarkdownPreview').value = data.markdown;
-        const badge = document.getElementById('conversionSourceBadge');
-        if (data.source === 'gemini_ai') {
-          badge.innerText = 'Gemini AI 변환 완료 (.env 연동)';
-          badge.style.background = '#e9d8fd';
-          badge.style.color = '#553c9e';
-        } else {
-          badge.innerText = '로컬 규칙 엔진 변환 완료';
-          badge.style.background = '#edf2f7';
-          badge.style.color = '#4a5568';
+  // ------------------ 식단 데이터 분석 (Requirement #9) ------------------
+  function loadQuickMealChips() {
+    fetch('/api/meals/analytics')
+      .then(r => r.json())
+      .then(data => {
+        const list = (data && data.frequent_meals) ? data.frequent_meals.slice(0, 6) : [];
+        const area = document.getElementById('quickMealChipsArea');
+        const box = document.getElementById('quickMealChips');
+        if (!list.length) {
+          area.style.display = 'none';
+          return;
         }
-      } else {
-        alert('변환 실패: ' + (data.error || '알 수 없는 오류'));
-      }
-    })
-    .catch(err => {
-      btn.innerText = '✨ AI 표준 임상 템플릿으로 변환하기';
-      btn.disabled = false;
-      alert('변환 통신 오류: ' + err);
-    });
+        area.style.display = 'block';
+        box.innerHTML = list.map((m, idx) => {
+          const tagHint = m.allergen_tags && m.allergen_tags.length ? ` (${m.allergen_tags.join(',')})` : '';
+          return `<button type="button" class="chip-btn" onclick="applyQuickMeal(${idx})">${escapeHtml(m.meal_desc)}${escapeHtml(tagHint)}</button>`;
+        }).join('');
+        window._quickMealPresets = list;
+      }).catch(() => {});
   }
 
-  function saveConvertedEpisode() {
-    const markdown = document.getElementById('convertedMarkdownPreview').value.trim();
-    if (!markdown) {
-      alert('저장할 마크다운 내용이 없습니다.');
+  function applyQuickMeal(idx) {
+    const preset = (window._quickMealPresets || [])[idx];
+    if (!preset) return;
+    document.getElementById('mealDescInput').value = preset.meal_desc;
+    const tags = preset.allergen_tags || [];
+    document.getElementById('algWheat').checked = tags.includes('밀가루');
+    document.getElementById('algShrimp').checked = tags.includes('새우');
+    document.getElementById('algEgg').checked = tags.includes('계란');
+    saveTimerToLocalStorage();
+    updateMealBadge();
+    calcTimer();
+  }
+
+  function applyPresetAndGoTimer(desc, tags) {
+    document.getElementById('mealDescInput').value = desc;
+    document.getElementById('algWheat').checked = tags.includes('밀가루');
+    document.getElementById('algShrimp').checked = tags.includes('새우');
+    document.getElementById('algEgg').checked = tags.includes('계란');
+    saveTimerToLocalStorage();
+    updateMealBadge();
+    calcTimer();
+    switchTab('timer');
+  }
+
+  function loadMealAnalytics() {
+    fetch('/api/meals/analytics')
+      .then(r => r.json())
+      .then(data => {
+        const total = data.total_meals || 0;
+        const exposed = data.allergen_exposed_count || 0;
+        const safe = data.allergen_free_count || 0;
+        const corr = data.correlated_meals || [];
+
+        document.getElementById('mealStatTotal').innerText = `${total}건`;
+        document.getElementById('mealStatExposed').innerText = `${exposed}건`;
+        document.getElementById('mealStatExposedRatio').innerText = total ? `전체 대비 ${Math.round((exposed / total) * 100)}%` : '전체 대비 0%';
+        document.getElementById('mealStatSafe').innerText = `${safe}건`;
+        document.getElementById('mealStatCorrelated').innerText = `${corr.length}건`;
+
+        // 알레르겐 차트
+        const algCounts = data.allergen_counts || {};
+        const algItems = [
+          { label: '밀가루', count: algCounts['밀가루'] || 0, cls: 'warning' },
+          { label: '새우/갑각류', count: algCounts['새우'] || 0, cls: 'danger' },
+          { label: '계란', count: algCounts['계란'] || 0, cls: 'warning' },
+          { label: '알레르겐 미포함', count: safe, cls: 'safe' }
+        ];
+        const maxAlg = Math.max(1, ...algItems.map(i => i.count));
+        document.getElementById('allergenChartBox').innerHTML = algItems.map(item => `
+          <div class="bar-row">
+            <div class="bar-header"><span>${item.label}</span><span>${item.count}회</span></div>
+            <div class="bar-track"><div class="bar-fill ${item.cls}" style="width:${(item.count / maxAlg) * 100}%"></div></div>
+          </div>
+        `).join('');
+
+        // 끼니별 차트
+        const mtCounts = data.meal_type_counts || {};
+        const mtItems = ['아침', '점심', '저녁', '간식/야식'].map(k => ({ label: k, count: mtCounts[k] || 0 }));
+        const maxMt = Math.max(1, ...mtItems.map(i => i.count));
+        document.getElementById('mealTypeChartBox').innerHTML = mtItems.map(item => `
+          <div class="bar-row">
+            <div class="bar-header"><span>${item.label}</span><span>${item.count}회</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(item.count / maxMt) * 100}%"></div></div>
+          </div>
+        `).join('');
+
+        // 자주 먹은 메뉴
+        const freq = data.frequent_meals || [];
+        window._freqMealsData = freq;
+        if (!freq.length) {
+          document.getElementById('frequentMealsList').innerHTML = '<div style="color:var(--text-muted);">메뉴명이 입력된 식단 기록이 아직 없습니다.</div>';
+        } else {
+          document.getElementById('frequentMealsList').innerHTML = freq.map((m, i) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--border); gap:8px;">
+              <div>
+                <strong>${escapeHtml(m.meal_desc)}</strong>
+                <span class="pill pill-neutral" style="margin-left:5px;">${m.count}회</span>
+                ${(m.allergen_tags || []).map(t => `<span class="pill pill-danger" style="margin-left:3px;">${escapeHtml(t)}</span>`).join('')}
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="applyPresetAndGoTimer(window._freqMealsData[${i}].meal_desc, window._freqMealsData[${i}].allergen_tags)">타이머 적용</button>
+            </div>
+          `).join('');
+        }
+
+        // 에피소드 연관 식단
+        if (!corr.length) {
+          document.getElementById('correlatedMealsList').innerHTML = '<div style="color:var(--text-muted);">과거 아나필락시스 발생 에피소드와 직접 연관된 식단 기록이 없습니다.</div>';
+        } else {
+          document.getElementById('correlatedMealsList').innerHTML = corr.map(c => `
+            <div style="padding:7px 10px; background:#fff1f2; border:1px solid #fecaca; border-radius:7px; margin-bottom:6px; font-size:0.82rem;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>[${escapeHtml(c.meal_type)}] ${escapeHtml(c.meal_desc)}</strong>
+                <span class="pill pill-danger">${escapeHtml(c.reason)}</span>
+              </div>
+              <div style="color:#64748b; font-size:0.75rem; margin-top:2px;">기록: ${escapeHtml(String(c.recorded_at || '').slice(0, 16))} | 알레르겐: ${(c.allergen_tags || []).join(', ') || '없음'}</div>
+            </div>
+          `).join('');
+        }
+      }).catch(() => {});
+  }
+
+  function renderFilteredMealsTable() {
+    const tbody = document.getElementById('fullMealsTableBody');
+    if (!tbody) return;
+    const kw = (document.getElementById('mealSearchInput')?.value || '').trim().toLowerCase();
+    const fType = document.getElementById('mealFilterType')?.value || '';
+    const fAlg = document.getElementById('mealFilterAllergen')?.value || '';
+
+    const filtered = cachedTimerHistory.filter(l => {
+      if (kw && !(l.meal_desc || '').toLowerCase().includes(kw)) return false;
+      if (fType && l.meal_type !== fType) return false;
+      const tags = l.allergen_tags || [];
+      if (fAlg === '__NONE__' && tags.length > 0) return false;
+      if (fAlg && fAlg !== '__NONE__' && !tags.includes(fAlg)) return false;
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">조건에 맞는 식단 기록이 없습니다.</td></tr>';
       return;
     }
-
-    const dateVal = document.getElementById('memoDateInput').value;
-    let dateKey = "";
-    if (dateVal) {
-      dateKey = dateVal.replace(/-/g, '');
-    } else {
-      const now = new Date();
-      dateKey = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
-    }
-
-    fetch('/api/save-episode', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        markdown: markdown,
-        date_key: dateKey
-      })
-    })
-    .then(r => r.json())
-    .then(res => {
-      if (res.status === 'success') {
-        alert(`✅ [저장 완료] ${res.saved_file} 로 저장되고 DB에 즉시 적재되었습니다!`);
-        document.getElementById('memoTextInput').value = '';
-        document.getElementById('memoResultArea').style.display = 'none';
-        loadEpisodes();
-        switchRole('caregiver');
-      } else {
-        alert('저장 실패: ' + (res.error || '알 수 없는 오류'));
+    tbody.innerHTML = filtered.map(l => {
+      // full table has 7 cols; reuse editor with colspan handling
+      if (editingHistoryId === `full_${l.id}`) {
+        const tags = l.allergen_tags || [];
+        const recDate = l.recorded_at ? String(l.recorded_at).slice(5, 16).replace('T', ' ') : '-';
+        return `
+          <tr style="background:#eff6ff;">
+            <td>${escapeHtml(recDate)}</td>
+            <td>
+              <select id="edType_full_${l.id}" style="width:90px; padding:4px; font-size:0.78rem;">
+                ${['아침','점심','저녁','간식/야식'].map(t => `<option value="${t}" ${l.meal_type===t?'selected':''}>${t}</option>`).join('')}
+              </select>
+            </td>
+            <td><input type="text" id="edDesc_full_${l.id}" value="${escapeHtml(l.meal_desc || '')}" style="padding:4px 6px; font-size:0.78rem;"></td>
+            <td><input type="time" id="edTime_full_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:100px; padding:4px; font-size:0.78rem;"></td>
+            <td><input type="number" step="0.5" min="2" max="6" id="edHrs_full_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;"></td>
+            <td style="white-space:nowrap;">
+              <label style="display:inline-flex; margin-right:5px; font-size:0.75rem;"><input type="checkbox" id="edW_full_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
+              <label style="display:inline-flex; margin-right:5px; font-size:0.75rem;"><input type="checkbox" id="edS_full_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
+              <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edE_full_${l.id}" ${tags.includes('계란')?'checked':''}>계란</label>
+            </td>
+            <td style="white-space:nowrap;">
+              <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="saveHistoryRowEdit(${l.id}, 'full')">저장</button>
+              <button class="btn-sm-del" style="background:#e2e8f0; color:#334155;" onclick="cancelHistoryRowEdit()">취소</button>
+            </td>
+          </tr>
+        `;
       }
-    })
-    .catch(err => {
-      alert('저장 통신 오류: ' + err);
-    });
+      return renderMealHistoryRow(l, 'full');
+    }).join('');
   }
 
-  // ------------------ 다중 질환 상태 관리 ------------------
+  // ------------------ 다중 질환 트래커 고도화 (Requirement #6) ------------------
+  function updateCofactorBanner() {
+    const activeList = [];
+    if (document.getElementById('cofCold').checked) activeList.push('감기/발열');
+    if (document.getElementById('cofPeriod').checked) activeList.push('생리 주기');
+    if (document.getElementById('cofNsaids').checked) activeList.push('NSAIDs 복용');
+    const fatigue = parseInt(document.getElementById('fatigueSlider').value, 10);
+    if (fatigue >= 4) activeList.push(`고피로(${fatigue}단계)`);
+
+    const hasBuffer = document.getElementById('cofCold').checked ||
+                      document.getElementById('cofPeriod').checked ||
+                      document.getElementById('cofNsaids').checked;
+
+    const banner = document.getElementById('cofactorSummaryBanner');
+    const pill = document.getElementById('cofactorBufferPill');
+    if (activeList.length > 0) {
+      banner.style.background = '#fffbeb';
+      banner.style.borderColor = '#fde68a';
+      banner.style.color = '#92400e';
+      banner.firstElementChild.innerHTML = `<strong>면역 임계값 주의:</strong> 활성 보조인자 (${activeList.join(', ')})`;
+      pill.className = 'pill pill-warning';
+      pill.innerText = hasBuffer ? '타이머 가산 +0.5h 적용' : '피로 누적 주의';
+    } else {
+      banner.style.background = '#f0fdf4';
+      banner.style.borderColor = '#bbf7d0';
+      banner.style.color = '#065f46';
+      banner.firstElementChild.innerHTML = '<strong>면역 임계값 상태:</strong> 안정 (추가 가산 시간 없음)';
+      pill.className = 'pill pill-safe';
+      pill.innerText = '타이머 가산 +0.0h';
+    }
+  }
+
   function setCondition(type, value, el) {
     const parent = el.parentElement;
     parent.querySelectorAll('.btn-toggle').forEach(b => b.classList.remove('active', 'active-danger'));
-
-    if (value === 'ACUTE' || value === 'CRITICAL') {
-      el.classList.add('active-danger');
-    } else {
-      el.classList.add('active');
-    }
+    if (value === 'ACUTE' || value === 'CRITICAL') el.classList.add('active-danger');
+    else el.classList.add('active');
 
     const navCondBadge = document.getElementById('navConditionBadge');
-
     if (type === 'ana') {
       currentAnaStatus = value;
       const b = document.getElementById('statusAnaBadge');
-      if (value === 'NORMAL') { b.innerText = '● 정상/안정'; b.style.color = 'var(--safe)'; if(navCondBadge){navCondBadge.className = 'nav-badge'; navCondBadge.innerText = '안정';} }
-      else if (value === 'WARNING') { b.innerText = '● 가려움 전조'; b.style.color = 'var(--warning)'; if(navCondBadge){navCondBadge.className = 'nav-badge badge-warning'; navCondBadge.innerText = '전조';} }
-      else if (value === 'ACUTE') { b.innerText = '● 급성 발작 쇼크'; b.style.color = 'var(--danger)'; if(navCondBadge){navCondBadge.className = 'nav-badge badge-danger'; navCondBadge.innerText = '쇼크!';} }
-      else { b.innerText = '● 이상성 관찰기'; b.style.color = 'var(--primary)'; if(navCondBadge){navCondBadge.className = 'nav-badge'; navCondBadge.innerText = '관찰';} }
+      if (value === 'NORMAL') { b.innerText = '정상/안정'; b.style.color = 'var(--safe)'; navCondBadge.className = 'nav-badge'; navCondBadge.innerText = '안정'; }
+      else if (value === 'WARNING') { b.innerText = '가려움 전조'; b.style.color = 'var(--warning)'; navCondBadge.className = 'nav-badge badge-warning'; navCondBadge.innerText = '전조'; }
+      else if (value === 'ACUTE') { b.innerText = '급성 발작'; b.style.color = 'var(--danger)'; navCondBadge.className = 'nav-badge badge-danger'; navCondBadge.innerText = '발작'; }
+      else { b.innerText = '이상성 관찰기'; b.style.color = 'var(--primary)'; navCondBadge.className = 'nav-badge'; navCondBadge.innerText = '관찰'; }
     } else if (type === 'asthma') {
       currentAsthmaStatus = value;
       const b = document.getElementById('statusAsthmaBadge');
-      if (value === 'NORMAL') { b.innerText = '● 정상/안정'; b.style.color = 'var(--safe)'; }
-      else if (value === 'CRITICAL') { b.innerText = '● 호흡곤란 위험'; b.style.color = 'var(--danger)'; if(navCondBadge){navCondBadge.className = 'nav-badge badge-danger'; navCondBadge.innerText = '호흡곤란';} }
-      else { b.innerText = '● 기침/주의'; b.style.color = 'var(--warning)'; }
+      if (value === 'NORMAL') { b.innerText = '정상/안정'; b.style.color = 'var(--safe)'; }
+      else if (value === 'CRITICAL') { b.innerText = '호흡곤란 위험'; b.style.color = 'var(--danger)'; navCondBadge.className = 'nav-badge badge-danger'; navCondBadge.innerText = '호흡곤란'; }
+      else { b.innerText = STATUS_LABELS[value] || value; b.style.color = 'var(--warning)'; }
     }
   }
 
   function syncCofactors() {
+    updateCofactorBanner();
     calcTimer();
+  }
+
+  function loadLatestConditionStatus() {
+    fetch('/api/status')
+      .then(r => r.json())
+      .then(s => {
+        if (!s) return;
+        const anaBtn = document.querySelector(`#groupAna .btn-toggle[data-val="${s.anaphylaxis_status}"]`);
+        if (anaBtn) setCondition('ana', s.anaphylaxis_status, anaBtn);
+        const asthmaBtn = document.querySelector(`#groupAsthma .btn-toggle[data-val="${s.asthma_status}"]`);
+        if (asthmaBtn) setCondition('asthma', s.asthma_status, asthmaBtn);
+
+        document.getElementById('cofCold').checked = !!s.cold_flu_active;
+        document.getElementById('cofPeriod').checked = !!s.menstruation_active;
+        document.getElementById('cofNsaids').checked = !!s.nsaids_taken;
+        const fat = s.fatigue_level || 1;
+        document.getElementById('fatigueSlider').value = fat;
+        document.getElementById('fatigueVal').innerText = fat + '단계';
+        if (s.notes) document.getElementById('condNotesInput').value = s.notes;
+        if (s.recorded_at) {
+          document.getElementById('lastConditionSavedAt').innerText = '최근 기록: ' + String(s.recorded_at).slice(0, 16).replace('T', ' ');
+        }
+        syncCofactors();
+      }).catch(() => {});
   }
 
   function saveStatusToDb() {
@@ -2238,115 +3089,231 @@
       asthma_status: currentAsthmaStatus,
       cold_flu_active: document.getElementById('cofCold').checked,
       menstruation_active: document.getElementById('cofPeriod').checked,
-      fatigue_level: parseInt(document.getElementById('fatigueSlider').value),
-      nsaids_taken: document.getElementById('cofNsaids').checked
+      fatigue_level: parseInt(document.getElementById('fatigueSlider').value, 10),
+      nsaids_taken: document.getElementById('cofNsaids').checked,
+      notes: document.getElementById('condNotesInput').value.trim()
     };
 
     fetch('/api/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    }).then(res => res.json()).then(data => {
-      alert('✅ 현재 상태가 로컬 SQLite DB 및 스냅샷에 영구 저장되었습니다.');
-    }).catch(err => {
-      alert('상태 저장 완료');
+    }).then(r => r.json()).then(res => {
+      if (res.status === 'success') {
+        document.getElementById('lastConditionSavedAt').innerText = '최근 기록: ' + String(res.recorded_at).slice(0, 16).replace('T', ' ');
+        document.getElementById('condNotesInput').value = '';
+        loadConditionHistory();
+        alert('현재 컨디션 상태가 저장되었습니다.');
+      } else {
+        alert('저장 실패: ' + (res.error || '오류'));
+      }
+    }).catch(err => alert('저장 오류: ' + err));
+  }
+
+  function loadConditionHistory() {
+    fetch('/api/status/history?limit=50')
+      .then(r => r.json())
+      .then(logs => {
+        logs = logs || [];
+        document.getElementById('condHistoryCount').innerText = logs.length;
+        document.getElementById('condStatTotal').innerText = `${logs.length}회`;
+        const alertCnt = logs.filter(l => l.anaphylaxis_status !== 'NORMAL' || l.asthma_status !== 'NORMAL').length;
+        document.getElementById('condStatAlert').innerText = `${alertCnt}회`;
+        const avgFat = logs.length ? (logs.reduce((acc, l) => acc + (l.fatigue_level || 1), 0) / logs.length).toFixed(1) : '0.0';
+        document.getElementById('condStatFatigue').innerText = `${avgFat} / 5`;
+
+        const tbody = document.getElementById('condHistoryTableBody');
+        if (!logs.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">저장된 컨디션 기록이 없습니다.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = logs.map(l => {
+          const dt = String(l.recorded_at || '').slice(0, 16).replace('T', ' ');
+          const anaCls = l.anaphylaxis_status === 'NORMAL' ? 'pill-safe' : (l.anaphylaxis_status === 'ACUTE' ? 'pill-danger' : 'pill-warning');
+          const astCls = l.asthma_status === 'NORMAL' ? 'pill-safe' : (l.asthma_status === 'CRITICAL' ? 'pill-danger' : 'pill-warning');
+          const cofs = [];
+          if (l.cold_flu_active) cofs.push('감기');
+          if (l.menstruation_active) cofs.push('생리');
+          if (l.nsaids_taken) cofs.push('NSAIDs');
+          return `
+            <tr>
+              <td style="white-space:nowrap;">${escapeHtml(dt)}</td>
+              <td><span class="pill ${anaCls}">${escapeHtml(STATUS_LABELS[l.anaphylaxis_status] || l.anaphylaxis_status)}</span></td>
+              <td><span class="pill ${astCls}">${escapeHtml(STATUS_LABELS[l.asthma_status] || l.asthma_status)}</span></td>
+              <td>${cofs.length ? cofs.map(c => `<span class="pill pill-warning" style="margin-right:3px;">${c}</span>`).join('') : '<span style="color:var(--text-muted);">없음</span>'}</td>
+              <td style="white-space:nowrap;">${l.fatigue_level}단계</td>
+              <td>${escapeHtml(l.notes || '-')}</td>
+              <td><button class="btn-sm-del" onclick="deleteConditionLog(${l.id})">삭제</button></td>
+            </tr>
+          `;
+        }).join('');
+      }).catch(() => {});
+  }
+
+  function deleteConditionLog(id) {
+    if (!confirm('이 컨디션 기록을 삭제하시겠습니까?')) return;
+    fetch('/api/status/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id })
+    }).then(() => loadConditionHistory()).catch(() => {});
+  }
+
+  // ------------------ 자연어 메모 AI 변환 ------------------
+  function convertMemo(btn) {
+    const text = document.getElementById('memoTextInput').value.trim();
+    if (!text) {
+      alert('변환할 메모 내용을 입력해 주세요.');
+      return;
+    }
+    const dateVal = document.getElementById('memoDateInput').value;
+    let incidentDate = '';
+    if (dateVal) {
+      const parts = dateVal.split('-');
+      incidentDate = `${parts[0]}년 ${parseInt(parts[1], 10)}월 ${parseInt(parts[2], 10)}일`;
+    }
+    btn.innerText = '임상 양식 변환 중...';
+    btn.disabled = true;
+
+    fetch('/api/convert-memo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memo_text: text, incident_date: incidentDate })
+    })
+    .then(r => r.json())
+    .then(data => {
+      btn.innerText = '표준 임상 템플릿으로 자동 변환';
+      btn.disabled = false;
+      if (data.markdown) {
+        document.getElementById('memoResultArea').style.display = 'block';
+        document.getElementById('convertedMarkdownPreview').value = data.markdown;
+        const badge = document.getElementById('conversionSourceBadge');
+        if (data.source === 'gemini_ai') {
+          badge.innerText = 'Gemini AI 변환 완료';
+          badge.style.background = '#ede9fe';
+          badge.style.color = '#5b21b6';
+        } else {
+          badge.innerText = '로컬 규칙 엔진 변환 완료';
+          badge.style.background = '#e2e8f0';
+          badge.style.color = '#334155';
+        }
+      } else {
+        alert('변환 실패: ' + (data.error || '알 수 없는 오류'));
+      }
+    })
+    .catch(err => {
+      btn.innerText = '표준 임상 템플릿으로 자동 변환';
+      btn.disabled = false;
+      alert('변환 통신 오류: ' + err);
     });
   }
 
-  // ------------------ 일자별 에피소드 목록 로드 ------------------
+  function saveConvertedEpisode() {
+    const markdown = document.getElementById('convertedMarkdownPreview').value.trim();
+    if (!markdown) { alert('저장할 마크다운 내용이 없습니다.'); return; }
+    const dateVal = document.getElementById('memoDateInput').value;
+    let dateKey = '';
+    if (dateVal) dateKey = dateVal.replace(/-/g, '');
+    else {
+      const now = new Date();
+      dateKey = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+    }
+
+    fetch('/api/save-episode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markdown: markdown, date_key: dateKey })
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.status === 'success') {
+        alert(`[저장 완료] ${res.saved_file} 저장 및 DB 적재가 완료되었습니다.`);
+        document.getElementById('memoTextInput').value = '';
+        document.getElementById('memoResultArea').style.display = 'none';
+        switchRole('caregiver');
+      } else {
+        alert('저장 실패: ' + (res.error || '알 수 없는 오류'));
+      }
+    }).catch(err => alert('저장 통신 오류: ' + err));
+  }
+
+  // ------------------ 에피소드 목록 및 개별 보고서 ------------------
   function loadEpisodes() {
     fetch('/api/episodes')
-      .then(r => {
-        if (!r.ok) throw new Error('서버 응답 오류 (HTTP ' + r.status + ')');
-        return r.json();
-      })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(episodes => {
         const listEl = document.getElementById('episodeList');
         if (!episodes || episodes.length === 0) {
-          listEl.innerHTML = '<div style="color: var(--text-muted); padding: 10px;">적재된 에피소드 기록이 없습니다. [환자 모드] -> [카톡 메모 AI 기록기] 탭에서 새 기록을 작성해 보세요.</div>';
-          document.getElementById('reportBox').innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 40px;">등록된 기록이 없습니다.</div>';
-          document.getElementById('currentReportTarget').innerText = '선택된 일자 없음';
+          listEl.innerHTML = '<div style="color: var(--text-muted); padding: 8px;">등록된 에피소드 기록이 없습니다.</div>';
+          if (currentReportMode === 'episode') {
+            document.getElementById('reportBox').innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 28px;">등록된 기록이 없습니다.</div>';
+          }
           return;
         }
-
         listEl.innerHTML = '';
-        if (!selectedEpisodeId) {
+        if (!selectedEpisodeId || !episodes.some(e => e.id === selectedEpisodeId)) {
           selectedEpisodeId = episodes[0].id;
         }
-
         episodes.forEach(ep => {
           const card = document.createElement('div');
           card.className = `episode-card ${ep.id === selectedEpisodeId ? 'selected' : ''}`;
-          card.onclick = () => selectEpisode(ep.id);
-
+          card.onclick = () => { selectedEpisodeId = ep.id; loadEpisodes(); };
           const organBadge = ep.is_anaphylaxis_suspected
-            ? `<span class="pill pill-danger">쇼크 (장기 ${ep.affected_organ_count}개 침범)</span>`
-            : `<span class="pill pill-warning">경미 (${ep.affected_organ_count}개)</span>`;
-
+            ? `<span class="pill pill-danger">WAO 충족 (${ep.affected_organ_count}계통)</span>`
+            : `<span class="pill pill-warning">단일 (${ep.affected_organ_count}계통)</span>`;
           const epipenBadge = ep.epinephrine_used
             ? `<span class="pill pill-safe">에피네프린 투여</span>`
             : `<span class="pill pill-danger">에피네프린 미사용</span>`;
-
           card.innerHTML = `
             <div class="episode-card-header">
-              <span class="episode-date">📅 ${ep.incident_date}</span>
-              <span class="episode-time">${ep.onset_time}</span>
+              <span class="episode-date">${escapeHtml(ep.incident_date)}</span>
+              <span class="episode-time">${escapeHtml(ep.onset_time)}</span>
             </div>
-            <div class="episode-triggers"><strong>유발:</strong> ${ep.suspected_triggers || '미기재'}</div>
-            <div class="episode-badges">
-              ${organBadge}
-              ${epipenBadge}
-            </div>
+            <div class="episode-triggers"><strong>유발:</strong> ${escapeHtml(ep.suspected_triggers || '미기재')}</div>
+            <div class="episode-badges">${organBadge}${epipenBadge}</div>
           `;
           listEl.appendChild(card);
         });
-
-        loadReport(selectedEpisodeId);
+        if (currentReportMode === 'episode') loadReport(selectedEpisodeId);
       })
       .catch(err => {
-        console.error("Failed to load episodes:", err);
-        document.getElementById('episodeList').innerHTML = `<div style="color: var(--danger);">기록을 불러오지 못했습니다. (${err.message})</div>`;
-      });
-  }
-
-  function selectEpisode(id) {
-    selectedEpisodeId = id;
-    loadEpisodes();
-  }
-
-  function syncEpisodes() {
-    fetch('/api/rehydrate', { method: 'POST' })
-      .then(r => {
-        if (!r.ok) throw new Error('서버 응답 오류 (HTTP ' + r.status + ')');
-        return r.json();
-      })
-      .then(data => {
-        alert(`✅ hist 폴더 동기화 완료: ${data.rehydrated_count}개의 에피소드를 불러왔습니다.`);
-        loadEpisodes();
-      })
-      .catch(err => {
-        alert('동기화 실패: ' + err.message);
+        document.getElementById('episodeList').innerHTML = `<div style="color: var(--danger);">기록 로드 오류 (${escapeHtml(err.message)})</div>`;
       });
   }
 
   function loadReport(episodeId) {
-    const url = episodeId ? `/api/report?episode_id=${episodeId}` : '/api/report';
+    const url = episodeId ? `/api/report?episode_id=${encodeURIComponent(episodeId)}` : '/api/report';
     fetch(url)
-      .then(r => {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.text();
-      })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(text => {
-        currentReportRawMarkdown = text;
-        const html = renderMedicalReportHtml(text);
-        document.getElementById('reportBox').innerHTML = html;
-        document.getElementById('currentReportTarget').innerText = `선택된 에피소드 ID: ${selectedEpisodeId || '최신'}`;
+        document.getElementById('reportBox').innerHTML = renderMedicalReportHtml(text, `일자별 상세 보고서 (${episodeId || '최신'})`);
       })
-      .catch((err) => {
-        document.getElementById('reportBox').innerHTML = `<div style="color: var(--danger); padding: 20px;">보고서를 불러오지 못했습니다: ${err.message}</div>`;
+      .catch(err => {
+        document.getElementById('reportBox').innerHTML = `<div style="color: var(--danger); padding: 16px;">보고서 로드 실패: ${escapeHtml(err.message)}</div>`;
       });
   }
 
+  function syncEpisodes() {
+    fetch('/api/rehydrate', { method: 'POST' })
+      .then(r => r.json())
+      .then(data => {
+        alert(`hist 폴더 동기화 완료: ${data.rehydrated_count}건 적재되었습니다.`);
+        refreshCurrentReport();
+      })
+      .catch(err => alert('동기화 실패: ' + err.message));
+  }
+
+  function syncEpisodesAndVerify() {
+    fetch('/api/rehydrate', { method: 'POST' })
+      .then(r => r.json())
+      .then(data => {
+        alert(`1초 재해 복구 완료: ${data.rehydrated_count}개의 에피소드가 재적재되었습니다.`);
+        runSystemVerify();
+      })
+      .catch(err => alert('재해 복구 실패: ' + err.message));
+  }
+
+  // ------------------ A4 공식 서류 인쇄 ------------------
   function printReport() {
     const reportHtml = document.getElementById('reportBox').innerHTML;
     const printWin = window.open('', '_blank');
@@ -2355,58 +3322,249 @@
       <html lang="ko">
         <head>
           <meta charset="UTF-8">
-          <title>아나필락시스 임상 경과 요약 보고서 (A4)</title>
+          <title>아나필락시스 임상 요약 보고서 (A4)</title>
           <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; padding: 28px; line-height: 1.6; color: #0f172a; }
-            .med-report-card { border: none; box-shadow: none; padding: 0; }
-            .med-report-header { border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px; }
-            .med-report-emblem { background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 800; }
-            .med-report-title { font-size: 1.35rem; font-weight: 800; margin-top: 6px; }
-            .med-doctor-notice { background: #f8fafc; border: 1px solid #bfdbfe; border-left: 4px solid #2563eb; border-radius: 6px; padding: 10px 14px; margin-bottom: 18px; font-size: 0.85rem; }
-            .med-h2 { font-size: 1.05rem; font-weight: 800; margin: 18px 0 8px 0; border-left: 3px solid #0284c7; padding-left: 8px; }
-            .med-h3 { font-size: 0.95rem; font-weight: 700; margin: 12px 0 6px 0; }
-            .med-info-row { display: flex; padding: 6px 10px; background: #f8fafc; border-radius: 4px; margin-bottom: 4px; font-size: 0.84rem; }
-            .med-info-key { width: 160px; font-weight: 700; color: #475569; }
-            .med-info-val { color: #0f172a; flex: 1; }
-            .report-table-wrapper { margin: 10px 0 16px 0; border: 1px solid #cbd5e1; border-radius: 6px; }
-            .med-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-            .med-table th { background: #f1f5f9; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; text-align: left; }
-            .med-table td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
-            .pill { font-size: 0.72rem; padding: 2px 6px; border-radius: 9999px; font-weight: 700; }
-            .pill-danger { background: #fee2e2; color: #991b1b; }
-            .pill-warning { background: #fef3c7; color: #92400e; }
-            .pill-safe { background: #d1fae5; color: #065f46; }
-            .chk-box { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px; vertical-align: -2px; margin: 0 3px 0 2px; font-size: 0.72rem; font-weight: 900; line-height: 1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .chk-box.chk-checked { background-color: #2563eb !important; border: 1.5px solid #1d4ed8 !important; color: #ffffff !important; }
-            .chk-box.chk-unchecked { background-color: #ffffff !important; border: 1.5px solid #94a3b8 !important; color: transparent !important; }
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif; color: #0f172a; font-size: 11.5px; line-height: 1.4; padding: 14px; }
+            .med-report-header { border-bottom: 2px solid #0f172a; padding-bottom: 7px; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: flex-end; }
+            .med-report-emblem { font-size: 9.5px; font-weight: 800; color: #1e3a8a; margin-bottom: 2px; }
+            .med-report-title { font-size: 14.5px; font-weight: 800; }
+            .med-report-meta-stamp { font-size: 10px; color: #475569; text-align: right; }
+            .med-doctor-notice { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #1e40af; padding: 5px 8px; margin-bottom: 8px; font-size: 10.5px; }
+            .med-h2 { font-size: 12px; font-weight: 800; margin: 9px 0 4px 0; padding: 2px 7px; background: #f1f5f9; border-left: 3px solid #0f172a; border-bottom: 1px solid #cbd5e1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .med-h3 { font-size: 11px; font-weight: 700; margin: 6px 0 3px 0; }
+            .med-meta-table, .med-table { width: 100%; border-collapse: collapse; margin: 4px 0 7px 0; font-size: 11px; }
+            .med-meta-table th, .med-table th { background: #f1f5f9; font-weight: 700; text-align: left; padding: 4px 6px; border: 1px solid #94a3b8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .med-meta-table td, .med-table td { padding: 4px 6px; border: 1px solid #94a3b8; vertical-align: top; }
+            .med-meta-table th { width: 16%; white-space: nowrap; }
+            .med-meta-table td { width: 34%; }
+            .med-ol { margin: 4px 0 6px 16px; font-size: 11px; }
+            .med-ol li { margin-bottom: 2px; }
+            .med-bullet { font-size: 11px; padding: 1px 0; }
+            .med-badge-inline { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .med-badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+            .med-badge-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+            .med-badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+            .chk-box { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 2px; vertical-align: -2px; margin: 0 2px; font-size: 9px; font-weight: 900; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .chk-box.chk-checked { background: #1d4ed8 !important; border: 1px solid #1e40af !important; color: #fff !important; }
+            .chk-box.chk-unchecked { background: #fff !important; border: 1px solid #64748b !important; color: transparent !important; }
             @media print {
               body { padding: 0; }
-              @page { margin: 15mm; }
+              @page { size: A4; margin: 10mm; }
             }
           </style>
         </head>
         <body>
-          <div class="med-report-card">
-            ${reportHtml}
-          </div>
-          <script>
-            window.onload = function() { window.print(); };
-          <\/script>
+          ${reportHtml}
+          <script>window.onload = function() { window.print(); };<\/script>
         </body>
       </html>
     `);
     printWin.document.close();
   }
 
-  // 초기화 및 1초 주기 타이머 갱신
+  // ------------------ 시스템 데이터 백업 및 검증 (Requirement #11) ------------------
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function runSystemVerify() {
+    fetch('/api/system/verify')
+      .then(r => r.json())
+      .then(data => {
+        const badge = document.getElementById('sysHealthBadge');
+        if (data.overall_status === 'HEALTHY') {
+          badge.className = 'pill pill-safe';
+          badge.innerText = '전체 정상 (HEALTHY)';
+        } else {
+          badge.className = 'pill pill-warning';
+          badge.innerText = '점검 필요';
+        }
+        document.getElementById('sysCheckedAt').innerText = `최근 검증 시각: ${data.checked_at} | DB 크기: ${formatBytes(data.db_size_bytes)}`;
+
+        const tc = data.table_counts || {};
+        document.getElementById('sysTableCountsGrid').innerHTML = `
+          <div class="stat-box"><div class="stat-label">에피소드 (DB / hist)</div><div class="stat-value">${tc.episodes || 0} / ${(data.hist_files || []).length}</div></div>
+          <div class="stat-box"><div class="stat-label">식단/타이머 이력</div><div class="stat-value">${tc.timer_history_logs || 0}건</div></div>
+          <div class="stat-box"><div class="stat-label">컨디션 로그</div><div class="stat-value">${tc.condition_status_logs || 0}건</div></div>
+          <div class="stat-box"><div class="stat-label">타임라인 이벤트</div><div class="stat-value">${tc.timeline_events || 0}건</div></div>
+        `;
+
+        const tbody = document.getElementById('sysVerifyTableBody');
+        tbody.innerHTML = (data.checks || []).map(c => {
+          const cls = c.status === 'PASS' ? 'pill-safe' : (c.status === 'WARN' ? 'pill-warning' : 'pill-danger');
+          return `
+            <tr>
+              <td><strong>${escapeHtml(c.name)}</strong></td>
+              <td><span class="pill ${cls}">${escapeHtml(c.status)}</span></td>
+              <td>${escapeHtml(c.detail)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const epVals = data.episode_validations || [];
+        const epArea = document.getElementById('sysEpisodeValidationArea');
+        if (epVals.length > 0) {
+          epArea.style.display = 'block';
+          document.getElementById('sysEpValBody').innerHTML = epVals.map(ev => `
+            <tr>
+              <td>${escapeHtml(ev.episode_id)}</td>
+              <td>${escapeHtml(ev.incident_date)}</td>
+              <td><span class="pill ${ev.is_valid ? 'pill-safe' : 'pill-danger'}">${ev.is_valid ? '유효' : '오류'}</span></td>
+              <td><span class="pill ${ev.wao_met ? 'pill-danger' : 'pill-neutral'}">${ev.wao_met ? '아나필락시스 충족' : '단일 계통'}</span></td>
+              <td>오류 ${ev.errors.length} / 경고 ${ev.warnings.length}</td>
+            </tr>
+          `).join('');
+        } else {
+          epArea.style.display = 'none';
+        }
+      }).catch(err => alert('검증 실행 오류: ' + err));
+  }
+
+  function loadBackupsList() {
+    fetch('/api/system/backups')
+      .then(r => r.json())
+      .then(data => {
+        const list = data.backups || [];
+        const tbody = document.getElementById('backupsTableBody');
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">보관된 스냅샷이 없습니다.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map(b => `
+          <tr>
+            <td><strong>${escapeHtml(b.filename)}</strong></td>
+            <td><span class="pill pill-info">${escapeHtml(b.type)}</span></td>
+            <td style="white-space:nowrap;">${formatBytes(b.size_bytes)}</td>
+            <td style="white-space:nowrap;">${escapeHtml(b.modified_at)}</td>
+            <td style="white-space:nowrap;">
+              <a href="/api/system/backup/download?file=${encodeURIComponent(b.filename)}" class="btn-sm-edit" style="text-decoration:none;">다운로드</a>
+              ${b.filename.endsWith('.db') ? `<button class="btn-sm-del" style="background:#fef3c7; color:#92400e;" onclick="restoreFromSnapshot('${escapeHtml(b.filename)}')">복원</button>` : ''}
+            </td>
+          </tr>
+        `).join('');
+      }).catch(() => {});
+  }
+
+  function createSnapshotBackup() {
+    fetch('/api/system/backup', { method: 'POST' })
+      .then(r => r.json())
+      .then(res => {
+        if (res.status === 'created') {
+          alert(`스냅샷 생성 완료: ${res.filename} (${formatBytes(res.size_bytes)})`);
+          loadBackupsList();
+          runSystemVerify();
+        } else {
+          alert('스냅샷 생성 실패: ' + (res.error || '오류'));
+        }
+      }).catch(err => alert('오류: ' + err));
+  }
+
+  function restoreFromSnapshot(filename) {
+    if (!confirm(`[${filename}] 스냅샷으로 SQLite DB를 복원하시겠습니까?\n(현재 DB는 복원 직전 자동으로 안전 스냅샷 백업됩니다.)`)) return;
+    fetch('/api/system/backup/restore-snapshot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: filename })
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.status === 'restored') {
+        alert(`복원 완료 (사전 백업: ${res.pre_restore_snapshot})`);
+        runSystemVerify();
+        loadBackupsList();
+      } else {
+        alert('복원 실패: ' + (res.error || '오류'));
+      }
+    }).catch(err => alert('복원 오류: ' + err));
+  }
+
+  function verifyUploadedBackupJson() {
+    const fileInput = document.getElementById('backupJsonFileInput');
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      alert('검증할 JSON 백업 파일을 먼저 선택해 주세요.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        fetch('/api/system/backup/verify-json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(parsed)
+        })
+        .then(r => r.json())
+        .then(res => {
+          const box = document.getElementById('backupVerifyResultBox');
+          box.style.display = 'block';
+          const restoreBtn = document.getElementById('btnRestoreVerifiedJson');
+          if (res.is_valid) {
+            uploadedBackupPayload = parsed;
+            restoreBtn.disabled = false;
+            box.style.background = '#ecfdf5';
+            box.style.border = '1px solid #86efac';
+            box.style.color = '#065f46';
+            box.innerHTML = `
+              <strong>[검증 통과] SHA-256 체크섬 일치 (무결성 확인 완료)</strong><br>
+              생성 시각: ${escapeHtml(res.exported_at)} | 스키마 v${escapeHtml(res.schema_version)}<br>
+              포함 데이터: 에피소드 마크다운 ${res.counts.hist_markdowns}건, 컨디션 로그 ${res.counts.condition_status_logs}건, 식단/타이머 이력 ${res.counts.timer_history_logs}건
+            `;
+          } else {
+            uploadedBackupPayload = null;
+            restoreBtn.disabled = true;
+            box.style.background = '#fef2f2';
+            box.style.border = '1px solid #fca5a5';
+            box.style.color = '#991b1b';
+            box.innerHTML = `<strong>[검증 실패]</strong><br>${(res.errors || []).map(escapeHtml).join('<br>')}`;
+          }
+        }).catch(err => alert('검증 통신 오류: ' + err));
+      } catch (parseErr) {
+        alert('JSON 형식이 올바르지 않습니다: ' + parseErr.message);
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function restoreUploadedBackupJson() {
+    if (!uploadedBackupPayload) return;
+    if (!confirm('검증된 JSON 백업으로 전체 데이터를 복원하시겠습니까?\n(현재 DB는 사전 자동 스냅샷으로 보존됩니다.)')) return;
+    fetch('/api/system/backup/restore-json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(uploadedBackupPayload)
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.status === 'restored') {
+        alert(`복원 완료!\n사전 백업: ${res.pre_restore_snapshot}\n에피소드 ${res.rehydrated_episodes}건, 컨디션 ${res.restored_condition_logs}건, 식단 ${res.restored_timer_logs}건 복원됨`);
+        uploadedBackupPayload = null;
+        document.getElementById('btnRestoreVerifiedJson').disabled = true;
+        runSystemVerify();
+        loadBackupsList();
+        loadTimerHistory();
+        loadConditionHistory();
+      } else {
+        alert('복원 실패: ' + JSON.stringify(res));
+      }
+    }).catch(err => alert('복원 오류: ' + err));
+  }
+
+  // ------------------ 초기화 ------------------
   window.onload = function() {
     const todayStr = new Date().toISOString().split('T')[0];
     document.getElementById('memoDateInput').value = todayStr;
 
     switchRole(currentRole);
     initTimerState();
-    loadEpisodes();
+    loadLatestConditionStatus();
     loadTimerHistory();
+    loadQuickMealChips();
+    loadConditionHistory();
     setInterval(calcTimer, 1000);
   };
 </script>

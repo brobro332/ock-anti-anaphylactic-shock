@@ -10,6 +10,8 @@ import sqlite3
 import os
 import shutil
 import json
+import hashlib
+from collections import Counter
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from .models import (
@@ -24,6 +26,7 @@ from .models import (
     AsthmaStatus
 )
 from .parser import HistParser
+from .validator import ClinicalValidator
 
 
 from contextlib import contextmanager
@@ -159,6 +162,7 @@ class StorageManager:
                 meal_type TEXT DEFAULT '식사',
                 meal_desc TEXT DEFAULT '',
                 is_active INTEGER DEFAULT 1,
+                current_history_id INTEGER,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             """)
@@ -185,6 +189,10 @@ class StorageManager:
                         cur.execute(f"ALTER TABLE {tbl} ADD COLUMN {col[0]} {col[1]};")
                     except sqlite3.OperationalError:
                         pass # 이미 컬럼이 존재함
+            try:
+                cur.execute("ALTER TABLE active_timer_state ADD COLUMN current_history_id INTEGER;")
+            except sqlite3.OperationalError:
+                pass
 
             conn.commit()
 
@@ -434,6 +442,33 @@ class StorageManager:
                 notes=row["notes"] or ""
             )
 
+    def get_condition_status_history(self, limit: int = 50) -> List[Dict[str, Any]]:
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM condition_status_logs ORDER BY id DESC LIMIT ?", (limit,))
+            rows = cur.fetchall()
+            results = []
+            for r in rows:
+                results.append({
+                    "id": r["id"],
+                    "recorded_at": r["recorded_at"],
+                    "anaphylaxis_status": r["anaphylaxis_status"],
+                    "asthma_status": r["asthma_status"],
+                    "cold_flu_active": bool(r["cold_flu_active"]),
+                    "menstruation_active": bool(r["menstruation_active"]),
+                    "fatigue_level": r["fatigue_level"],
+                    "nsaids_taken": bool(r["nsaids_taken"]),
+                    "notes": r["notes"] or ""
+                })
+            return results
+
+    def delete_condition_status(self, log_id: int) -> bool:
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM condition_status_logs WHERE id = ?", (log_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
     def create_snapshot(self) -> str:
         """Takes a timestamped snapshot of the current SQLite database."""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -442,6 +477,24 @@ class StorageManager:
         if os.path.exists(self.db_path):
             shutil.copy2(self.db_path, snapshot_path)
         return snapshot_path
+
+    def list_backups(self) -> List[Dict[str, Any]]:
+        """Lists snapshot backup files in backup_dir sorted newest first."""
+        if not os.path.exists(self.backup_dir):
+            return []
+        items = []
+        for fname in os.listdir(self.backup_dir):
+            fpath = os.path.join(self.backup_dir, fname)
+            if os.path.isfile(fpath) and (fname.endswith(".db") or fname.endswith(".json")):
+                st = os.stat(fpath)
+                items.append({
+                    "filename": fname,
+                    "size_bytes": st.st_size,
+                    "modified_at": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+                    "type": "SQLite DB" if fname.endswith(".db") else "JSON Export"
+                })
+        items.sort(key=lambda x: x["modified_at"], reverse=True)
+        return items
 
     def rehydrate_from_markdown_directory(self, hist_dir: str = "hist") -> int:
         """
@@ -455,7 +508,7 @@ class StorageManager:
         count = 0
         for entry in os.listdir(hist_dir):
             full_path = os.path.join(hist_dir, entry)
-            if os.path.isfile(full_path) and not entry.startswith("."):
+            if os.path.isfile(full_path) and not entry.startswith(".") and entry.endswith(".md"):
                 try:
                     profile, episode = HistParser.parse_file(full_path)
                     self.save_patient_profile(profile)
@@ -466,19 +519,35 @@ class StorageManager:
         return count
 
     # ------------------ 타이머 지속성 및 히스토리 메서드 ------------------
-    def save_active_timer(self, meal_time: str, safe_hours: float, allergen_tags: List[str], meal_type: str = "식사", meal_desc: str = "", is_active: bool = True):
+    def save_active_timer(
+        self,
+        meal_time: str,
+        safe_hours: float,
+        allergen_tags: List[str],
+        meal_type: str = "식사",
+        meal_desc: str = "",
+        is_active: bool = True,
+        current_history_id: Optional[int] = None
+    ):
         with self._get_connection() as conn:
             cur = conn.cursor()
+            if current_history_id is None:
+                cur.execute("SELECT current_history_id FROM active_timer_state WHERE id = 1")
+                existing = cur.fetchone()
+                if existing and "current_history_id" in existing.keys():
+                    current_history_id = existing["current_history_id"]
             cur.execute("""
-            INSERT OR REPLACE INTO active_timer_state (id, meal_time, safe_hours, allergen_tags, meal_type, meal_desc, is_active, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            INSERT OR REPLACE INTO active_timer_state
+            (id, meal_time, safe_hours, allergen_tags, meal_type, meal_desc, is_active, current_history_id, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """, (
                 meal_time,
                 safe_hours,
                 json.dumps(allergen_tags, ensure_ascii=False),
                 meal_type,
                 meal_desc,
-                1 if is_active else 0
+                1 if is_active else 0,
+                current_history_id
             ))
             conn.commit()
 
@@ -496,16 +565,26 @@ class StorageManager:
                 "meal_type": row["meal_type"] if "meal_type" in row.keys() else "식사",
                 "meal_desc": row["meal_desc"] if "meal_desc" in row.keys() else "",
                 "is_active": bool(row["is_active"]),
+                "current_history_id": row["current_history_id"] if "current_history_id" in row.keys() else None,
                 "updated_at": row["updated_at"]
             }
 
     def clear_active_timer(self):
         with self._get_connection() as conn:
             cur = conn.cursor()
-            cur.execute("UPDATE active_timer_state SET is_active = 0 WHERE id = 1")
+            cur.execute("UPDATE active_timer_state SET is_active = 0, current_history_id = NULL WHERE id = 1")
             conn.commit()
 
-    def log_timer_history(self, meal_time: str, safe_hours: float, allergen_tags: List[str], meal_type: str = "식사", meal_desc: str = "", zone_recorded: str = "", message: str = ""):
+    def log_timer_history(
+        self,
+        meal_time: str,
+        safe_hours: float,
+        allergen_tags: List[str],
+        meal_type: str = "식사",
+        meal_desc: str = "",
+        zone_recorded: str = "",
+        message: str = ""
+    ) -> int:
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
@@ -520,9 +599,56 @@ class StorageManager:
                 zone_recorded,
                 message
             ))
+            new_id = cur.lastrowid
+            # 활성 타이머에 최신 이력 ID 연결
+            cur.execute("UPDATE active_timer_state SET current_history_id = ? WHERE id = 1", (new_id,))
             conn.commit()
+            return new_id
 
-    def get_timer_history(self, limit: int = 20) -> List[Dict[str, Any]]:
+    def update_timer_history(
+        self,
+        history_id: int,
+        meal_type: Optional[str] = None,
+        meal_desc: Optional[str] = None,
+        meal_time: Optional[str] = None,
+        safe_hours: Optional[float] = None,
+        allergen_tags: Optional[List[str]] = None
+    ) -> bool:
+        """Updates meal/timer fields on an existing timer_history_logs row."""
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM timer_history_logs WHERE id = ?", (history_id,))
+            row = cur.fetchone()
+            if not row:
+                return False
+
+            new_type = meal_type if meal_type is not None else row["meal_type"]
+            new_desc = meal_desc if meal_desc is not None else row["meal_desc"]
+            new_time = meal_time if meal_time is not None else row["meal_time"]
+            new_hours = float(safe_hours) if safe_hours is not None else row["safe_hours"]
+            new_tags = (
+                json.dumps(allergen_tags, ensure_ascii=False)
+                if allergen_tags is not None
+                else row["allergen_tags"]
+            )
+
+            cur.execute("""
+            UPDATE timer_history_logs
+            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?, allergen_tags = ?
+            WHERE id = ?
+            """, (new_type, new_desc, new_time, new_hours, new_tags, history_id))
+
+            # 현재 활성 타이머가 이 이력과 연결되어 있다면 활성 타이머 상태도 함께 동기화
+            cur.execute("""
+            UPDATE active_timer_state
+            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?, allergen_tags = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1 AND current_history_id = ?
+            """, (new_type, new_desc, new_time, new_hours, new_tags, history_id))
+
+            conn.commit()
+            return True
+
+    def get_timer_history(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT * FROM timer_history_logs ORDER BY id DESC LIMIT ?", (limit,))
@@ -547,5 +673,407 @@ class StorageManager:
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("DELETE FROM timer_history_logs WHERE id = ?", (history_id,))
+            cur.execute("UPDATE active_timer_state SET current_history_id = NULL WHERE id = 1 AND current_history_id = ?", (history_id,))
             conn.commit()
             return cur.rowcount > 0
+
+    # ------------------ 식단 데이터 분석 ------------------
+    def get_meal_analytics(self, episodes: Optional[List[Episode]] = None) -> Dict[str, Any]:
+        """Analyzes logged meal/timer data and cross-references with episodes."""
+        logs = self.get_timer_history(limit=500)
+        if episodes is None:
+            episodes = self.list_all_episodes()
+
+        meal_type_counts = Counter()
+        allergen_counts = Counter()
+        menu_counts = Counter()
+        menu_allergens: Dict[str, List[str]] = {}
+        allergen_free_count = 0
+
+        # 에피소드 날짜 집합 (YYYY-MM-DD 및 YYYYMMDD)
+        episode_dates = set()
+        episode_triggers_text = []
+        for ep in episodes:
+            if ep.id and len(ep.id) == 8 and ep.id.isdigit():
+                episode_dates.add(f"{ep.id[:4]}-{ep.id[4:6]}-{ep.id[6:8]}")
+                episode_dates.add(ep.id)
+            if ep.suspected_triggers:
+                episode_triggers_text.append(ep.suspected_triggers)
+
+        correlated_meals = []
+        for l in logs:
+            mtype = l.get("meal_type") or "식사"
+            meal_type_counts[mtype] += 1
+
+            tags = l.get("allergen_tags") or []
+            if tags:
+                for t in tags:
+                    allergen_counts[t] += 1
+            else:
+                allergen_free_count += 1
+
+            desc = (l.get("meal_desc") or "").strip()
+            if desc:
+                menu_counts[desc] += 1
+                if desc not in menu_allergens and tags:
+                    menu_allergens[desc] = tags
+
+            rec_date = str(l.get("recorded_at") or "")[:10]
+            date_match = rec_date in episode_dates
+            trigger_match = bool(desc) and any(
+                (desc in trig or any(tok in trig for tok in desc.split() if len(tok) >= 2))
+                for trig in episode_triggers_text
+            )
+            if date_match or trigger_match:
+                correlated_meals.append({
+                    "id": l["id"],
+                    "recorded_at": l["recorded_at"],
+                    "meal_type": mtype,
+                    "meal_desc": desc or "(메뉴 미기재)",
+                    "allergen_tags": tags,
+                    "reason": "발생 당일 기록" if date_match else "과거 에피소드 추정 유발식 유사"
+                })
+
+        frequent_meals = [
+            {
+                "meal_desc": name,
+                "count": cnt,
+                "allergen_tags": menu_allergens.get(name, [])
+            }
+            for name, cnt in menu_counts.most_common(10)
+        ]
+
+        return {
+            "total_meals": len(logs),
+            "allergen_free_count": allergen_free_count,
+            "allergen_exposed_count": len(logs) - allergen_free_count,
+            "meal_type_counts": dict(meal_type_counts),
+            "allergen_counts": dict(allergen_counts),
+            "frequent_meals": frequent_meals,
+            "correlated_meals": correlated_meals[:10]
+        }
+
+    # ------------------ 데이터 무결성 검증 및 JSON 백업/복원 ------------------
+    def verify_integrity(self, hist_dir: str = "hist") -> Dict[str, Any]:
+        """Runs SQLite integrity check, hist/DB sync check, and clinical validation."""
+        checks = []
+        overall_ok = True
+
+        # 1. SQLite PRAGMA integrity_check & row counts
+        table_counts: Dict[str, int] = {}
+        db_integrity = "unknown"
+        db_size_bytes = os.path.getsize(self.db_path) if os.path.exists(self.db_path) else 0
+        try:
+            with self._get_connection() as conn:
+                cur = conn.cursor()
+                cur.execute("PRAGMA integrity_check;")
+                res = cur.fetchone()
+                db_integrity = res[0] if res else "error"
+                for tbl in [
+                    "patient_profile", "episodes", "timeline_events",
+                    "symptom_assessments", "emergency_responses",
+                    "condition_status_logs", "timer_history_logs", "active_timer_state"
+                ]:
+                    cur.execute(f"SELECT COUNT(*) FROM {tbl}")
+                    table_counts[tbl] = cur.fetchone()[0]
+            if db_integrity != "ok":
+                overall_ok = False
+            checks.append({
+                "name": "SQLite 데이터베이스 무결성 (PRAGMA integrity_check)",
+                "status": "PASS" if db_integrity == "ok" else "FAIL",
+                "detail": f"결과: {db_integrity} (파일 크기: {db_size_bytes:,} bytes)"
+            })
+        except Exception as e:
+            overall_ok = False
+            checks.append({
+                "name": "SQLite 데이터베이스 무결성",
+                "status": "FAIL",
+                "detail": str(e)
+            })
+
+        # 2. hist/*.md vs DB 동기화 검증
+        hist_files = []
+        parse_errors = []
+        if os.path.exists(hist_dir):
+            for entry in sorted(os.listdir(hist_dir)):
+                fpath = os.path.join(hist_dir, entry)
+                if os.path.isfile(fpath) and not entry.startswith(".") and entry.endswith(".md"):
+                    hist_files.append(entry)
+                    try:
+                        HistParser.parse_file(fpath)
+                    except Exception as pe:
+                        parse_errors.append(f"{entry}: {pe}")
+
+        episodes = self.list_all_episodes()
+        db_ep_ids = {ep.id for ep in episodes}
+        hist_ids = {os.path.splitext(f)[0] for f in hist_files}
+        unsynced_files = sorted(hist_ids - db_ep_ids)
+        orphaned_db = sorted(db_ep_ids - hist_ids)
+
+        if parse_errors or unsynced_files:
+            sync_status = "WARN"
+            overall_ok = False
+        elif orphaned_db:
+            sync_status = "WARN"
+        else:
+            sync_status = "PASS"
+
+        sync_detail_parts = [f"hist 원본 {len(hist_files)}건 / DB 적재 {len(episodes)}건"]
+        if unsynced_files:
+            sync_detail_parts.append(f"미동기화 파일: {', '.join(unsynced_files)}")
+        if orphaned_db:
+            sync_detail_parts.append(f"원본 누락 DB ID: {', '.join(orphaned_db)}")
+        if parse_errors:
+            sync_detail_parts.append(f"파싱 오류: {'; '.join(parse_errors)}")
+
+        checks.append({
+            "name": "원본 마크다운(hist/) - SQLite 동기화 상태",
+            "status": sync_status,
+            "detail": " | ".join(sync_detail_parts)
+        })
+
+        # 3. 임상 데이터 검증 (ClinicalValidator)
+        profile = self.get_patient_profile()
+        episode_validations = []
+        clinical_error_count = 0
+        clinical_warning_count = 0
+        for ep in episodes:
+            vres = ClinicalValidator.validate_episode(ep, profile)
+            clinical_error_count += len(vres.errors)
+            clinical_warning_count += len(vres.warnings)
+            episode_validations.append({
+                "episode_id": ep.id,
+                "incident_date": ep.incident_date,
+                "is_valid": vres.is_valid,
+                "errors": vres.errors,
+                "warnings": vres.warnings,
+                "alerts_count": len(vres.clinical_alerts),
+                "wao_met": vres.diagnostic_summary.get("wao_anaphylaxis_criteria_met", False)
+            })
+
+        if clinical_error_count > 0:
+            overall_ok = False
+        checks.append({
+            "name": "에피소드 임상 데이터 정합성 (WAO 2020 검증)",
+            "status": "FAIL" if clinical_error_count > 0 else ("WARN" if clinical_warning_count > 0 else "PASS"),
+            "detail": f"총 {len(episodes)}건 검증 완료 (오류 {clinical_error_count}건, 경고 {clinical_warning_count}건)"
+        })
+
+        # 4. 백업 현황 및 환경변수 확인
+        backups = self.list_backups()
+        checks.append({
+            "name": "스냅샷 백업 보관 상태",
+            "status": "PASS" if len(backups) > 0 else "WARN",
+            "detail": f"보관된 백업 {len(backups)}개" + (f" (최신: {backups[0]['modified_at']})" if backups else " (수동 백업 생성 권장)")
+        })
+
+        gemini_configured = bool(os.environ.get("GEMINI_API_KEY", "").strip())
+        checks.append({
+            "name": "Gemini AI API 키 (.env) 연동 상태",
+            "status": "PASS" if gemini_configured else "WARN",
+            "detail": "환경변수 설정 완료 (키 값은 보안상 미노출)" if gemini_configured else "미설정 (로컬 규칙 엔진으로 대체 동작 중)"
+        })
+
+        return {
+            "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "overall_status": "HEALTHY" if overall_ok else "ATTENTION_REQUIRED",
+            "db_size_bytes": db_size_bytes,
+            "table_counts": table_counts,
+            "hist_files": hist_files,
+            "unsynced_files": unsynced_files,
+            "orphaned_db": orphaned_db,
+            "checks": checks,
+            "episode_validations": episode_validations
+        }
+
+    def export_full_backup_json(self, hist_dir: str = "hist") -> Dict[str, Any]:
+        """Exports a complete, checksum-verified JSON backup bundle."""
+        profile = self.get_patient_profile()
+        hist_markdowns: Dict[str, str] = {}
+        if os.path.exists(hist_dir):
+            for entry in sorted(os.listdir(hist_dir)):
+                fpath = os.path.join(hist_dir, entry)
+                if os.path.isfile(fpath) and not entry.startswith(".") and entry.endswith(".md"):
+                    with open(fpath, "r", encoding="utf-8") as f:
+                        hist_markdowns[entry] = f.read()
+
+        data_payload = {
+            "patient_profile": {
+                "id": profile.id,
+                "name": profile.name,
+                "total_ige": profile.total_ige,
+                "primary_diagnosis": profile.primary_diagnosis,
+                "known_allergens": profile.known_allergens,
+                "safe_post_meal_hours": profile.safe_post_meal_hours,
+                "epipen_name": profile.epipen_name,
+                "epipen_expiry": profile.epipen_expiry,
+                "inhaler_name": profile.inhaler_name,
+                "notes": profile.notes
+            },
+            "hist_markdowns": hist_markdowns,
+            "condition_status_logs": self.get_condition_status_history(limit=10000),
+            "timer_history_logs": self.get_timer_history(limit=10000),
+            "active_timer": self.get_active_timer()
+        }
+
+        canonical = json.dumps(data_payload, ensure_ascii=False, sort_keys=True)
+        checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+        return {
+            "schema_version": "1.0",
+            "exported_at": datetime.now().isoformat(),
+            "checksum_sha256": checksum,
+            "counts": {
+                "hist_markdowns": len(hist_markdowns),
+                "condition_status_logs": len(data_payload["condition_status_logs"]),
+                "timer_history_logs": len(data_payload["timer_history_logs"])
+            },
+            "data": data_payload
+        }
+
+    @classmethod
+    def verify_backup_json(cls, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Verifies structure and SHA-256 integrity of an uploaded JSON backup."""
+        errors = []
+        if not isinstance(payload, dict):
+            return {"is_valid": False, "errors": ["유효한 JSON 객체가 아닙니다."]}
+        if "data" not in payload or not isinstance(payload["data"], dict):
+            errors.append("필수 'data' 필드가 누락되었습니다.")
+        if "checksum_sha256" not in payload:
+            errors.append("무결성 해시('checksum_sha256')가 누락되었습니다.")
+
+        checksum_matched = False
+        if not errors:
+            canonical = json.dumps(payload["data"], ensure_ascii=False, sort_keys=True)
+            computed = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            checksum_matched = (computed == payload.get("checksum_sha256"))
+            if not checksum_matched:
+                errors.append("SHA-256 체크섬 불일치: 파일이 변조되었거나 손상되었습니다.")
+
+        data = payload.get("data", {}) if isinstance(payload.get("data"), dict) else {}
+        return {
+            "is_valid": len(errors) == 0,
+            "checksum_matched": checksum_matched,
+            "schema_version": payload.get("schema_version", "unknown"),
+            "exported_at": payload.get("exported_at", "unknown"),
+            "counts": {
+                "hist_markdowns": len(data.get("hist_markdowns", {})),
+                "condition_status_logs": len(data.get("condition_status_logs", [])),
+                "timer_history_logs": len(data.get("timer_history_logs", []))
+            },
+            "errors": errors
+        }
+
+    def restore_from_backup_json(self, payload: Dict[str, Any], hist_dir: str = "hist") -> Dict[str, Any]:
+        """Verifies and safely restores data from a JSON backup bundle."""
+        verification = self.verify_backup_json(payload)
+        if not verification["is_valid"]:
+            return {"status": "failed", "verification": verification}
+
+        # 복원 전 자동 안전 스냅샷 생성
+        pre_snapshot = self.create_snapshot()
+        data = payload["data"]
+
+        # 1. hist 마크다운 파일 복원 및 DB 재적재
+        os.makedirs(hist_dir, exist_ok=True)
+        restored_md = 0
+        for fname, content in data.get("hist_markdowns", {}).items():
+            safe_name = os.path.basename(fname)
+            if safe_name.endswith(".md") and not safe_name.startswith("."):
+                fpath = os.path.join(hist_dir, safe_name)
+                with open(fpath, "w", encoding="utf-8") as f:
+                    f.write(content)
+                restored_md += 1
+
+        rehydrated_eps = self.rehydrate_from_markdown_directory(hist_dir)
+
+        # 2. 프로필 복원
+        p = data.get("patient_profile")
+        if p:
+            self.save_patient_profile(PatientProfile(
+                id=p.get("id", "default_patient"),
+                name=p.get("name", "환자"),
+                total_ige=p.get("total_ige"),
+                primary_diagnosis=p.get("primary_diagnosis", ""),
+                known_allergens=p.get("known_allergens", []),
+                safe_post_meal_hours=float(p.get("safe_post_meal_hours", 4.0)),
+                epipen_name=p.get("epipen_name", ""),
+                epipen_expiry=p.get("epipen_expiry"),
+                inhaler_name=p.get("inhaler_name", ""),
+                notes=p.get("notes", "")
+            ))
+
+        # 3. 컨디션 이력 & 타이머 이력 복원
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cond_logs = data.get("condition_status_logs", [])
+            cur.execute("DELETE FROM condition_status_logs")
+            for c in reversed(cond_logs):
+                cur.execute("""
+                INSERT INTO condition_status_logs
+                (recorded_at, anaphylaxis_status, asthma_status, cold_flu_active, menstruation_active, fatigue_level, nsaids_taken, notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    c.get("recorded_at", datetime.now().isoformat()),
+                    c.get("anaphylaxis_status", "NORMAL"),
+                    c.get("asthma_status", "NORMAL"),
+                    1 if c.get("cold_flu_active") else 0,
+                    1 if c.get("menstruation_active") else 0,
+                    int(c.get("fatigue_level", 1)),
+                    1 if c.get("nsaids_taken") else 0,
+                    c.get("notes", "")
+                ))
+
+            timer_logs = data.get("timer_history_logs", [])
+            cur.execute("DELETE FROM timer_history_logs")
+            for t in reversed(timer_logs):
+                cur.execute("""
+                INSERT INTO timer_history_logs
+                (meal_time, safe_hours, allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    t.get("meal_time", ""),
+                    float(t.get("safe_hours", 4.0)),
+                    json.dumps(t.get("allergen_tags", []), ensure_ascii=False),
+                    t.get("meal_type", "식사"),
+                    t.get("meal_desc", ""),
+                    t.get("zone_recorded", ""),
+                    t.get("message", ""),
+                    t.get("recorded_at", datetime.now().isoformat())
+                ))
+            conn.commit()
+
+        return {
+            "status": "restored",
+            "pre_restore_snapshot": os.path.basename(pre_snapshot),
+            "restored_markdown_files": restored_md,
+            "rehydrated_episodes": rehydrated_eps,
+            "restored_condition_logs": len(data.get("condition_status_logs", [])),
+            "restored_timer_logs": len(data.get("timer_history_logs", []))
+        }
+
+    def restore_from_snapshot_file(self, filename: str) -> Dict[str, Any]:
+        """Restores SQLite DB from a snapshot file in backup_dir."""
+        safe_name = os.path.basename(filename)
+        src_path = os.path.join(self.backup_dir, safe_name)
+        if not safe_name.endswith(".db") or not os.path.exists(src_path):
+            return {"status": "failed", "error": "스냅샷 파일을 찾을 수 없습니다."}
+
+        # 복원 대상 스냅샷 자체의 무결성 사전 검증
+        try:
+            conn = sqlite3.connect(src_path)
+            res = conn.execute("PRAGMA integrity_check;").fetchone()
+            conn.close()
+            if not res or res[0] != "ok":
+                return {"status": "failed", "error": "대상 스냅샷 파일이 손상되어 복원할 수 없습니다."}
+        except Exception as e:
+            return {"status": "failed", "error": f"스냅샷 검증 오류: {e}"}
+
+        pre_snapshot = self.create_snapshot()
+        shutil.copy2(src_path, self.db_path)
+        self._init_db()
+        return {
+            "status": "restored",
+            "restored_from": safe_name,
+            "pre_restore_snapshot": os.path.basename(pre_snapshot)
+        }
