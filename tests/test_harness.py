@@ -287,13 +287,49 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertEqual(updated_logs[0]["cofactor_buffer_hours"], 0.0)
         self.assertEqual(updated_logs[0]["effective_safe_hours"], 4.0)
 
-        # 3. 기존 서버 DB(구 스키마) 시뮬레이션 -> StorageManager 초기화 시 기존 행 자동 보정
+        # 2-1. 타이머 실행 중 일일 컨디션(고피로 4단계) 저장 시 활성 타이머 + 연결된 이력 즉시 동기화
+        self.storage.save_active_timer("20:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="피자", cofactor_tags=[])
+        h2 = self.storage.log_timer_history("20:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="피자", cofactor_tags=[])
+        self.assertEqual(self.storage.get_timer_history()[0]["effective_safe_hours"], 5.0)
+        self.storage.save_condition_status(MultiConditionStatus(fatigue_level=4))
+        synced_active = self.storage.get_active_timer()
+        synced_log = [l for l in self.storage.get_timer_history() if l["id"] == h2][0]
+        self.assertEqual(synced_active["effective_safe_hours"], 5.5)
+        self.assertEqual(synced_log["cofactor_buffer_hours"], 0.5)
+        self.assertEqual(synced_log["cofactor_tags"], ["고피로"])
+        self.assertEqual(synced_log["effective_safe_hours"], 5.5)
+
+        # 2-2. 식단 복합 위험 분석(risk_patterns) 검증
+        analytics = self.storage.get_meal_analytics(episodes=[])
+        rp = analytics["risk_patterns"]
+        self.assertGreaterEqual(rp["compound_risk_count"], 1)
+        self.assertGreater(rp["avg_effective_safe_hours"], 4.0)
+        self.assertEqual(len(rp["meal_type_risk"]), 4)
+
+        # 3. 기존 서버 DB(구 스키마 + 컨디션 기록 존재) 시뮬레이션 -> StorageManager 초기화 시 알레르겐+컨디션 자동 보정
         import sqlite3
         legacy_db = "data/test_legacy_sentinel.db"
         if os.path.exists(legacy_db):
             os.remove(legacy_db)
         try:
             conn = sqlite3.connect(legacy_db)
+            conn.execute("""
+            CREATE TABLE condition_status_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                recorded_at TEXT NOT NULL,
+                anaphylaxis_status TEXT NOT NULL,
+                asthma_status TEXT NOT NULL,
+                cold_flu_active INTEGER DEFAULT 0,
+                menstruation_active INTEGER DEFAULT 0,
+                fatigue_level INTEGER DEFAULT 1,
+                nsaids_taken INTEGER DEFAULT 0,
+                notes TEXT
+            );
+            """)
+            conn.execute(
+                "INSERT INTO condition_status_logs (recorded_at, anaphylaxis_status, asthma_status, cold_flu_active, fatigue_level) VALUES (?, 'NORMAL', 'NORMAL', 1, 2)",
+                (datetime.now().isoformat(),)
+            )
             conn.execute("""
             CREATE TABLE timer_history_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -319,7 +355,9 @@ class TestAnaphylaxisHarness(unittest.TestCase):
             self.assertEqual(len(m_logs), 1)
             self.assertEqual(m_logs[0]["safe_hours"], 4.0)
             self.assertEqual(m_logs[0]["allergen_buffer_hours"], 1.0)
-            self.assertEqual(m_logs[0]["effective_safe_hours"], 5.0)
+            self.assertEqual(m_logs[0]["cofactor_buffer_hours"], 0.5)
+            self.assertEqual(m_logs[0]["cofactor_tags"], ["감기"])
+            self.assertEqual(m_logs[0]["effective_safe_hours"], 5.5)
         finally:
             if os.path.exists(legacy_db):
                 os.remove(legacy_db)

@@ -12,7 +12,7 @@ import shutil
 import json
 import hashlib
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
 from .models import (
     Episode,
@@ -223,6 +223,88 @@ class StorageManager:
                         f"UPDATE {tbl} SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, effective_safe_hours = ? WHERE id = ?",
                         (alg_buf, cof_buf, eff_hrs, pr["id"])
                     )
+
+            # 1회성 마이그레이션 (user_version < 1): 기존 식단/활성 타이머에 일일 컨디션 트래커 보조인자 가산 보정
+            cur.execute("PRAGMA user_version;")
+            user_ver_row = cur.fetchone()
+            user_ver = user_ver_row[0] if user_ver_row else 0
+            if user_ver < 1:
+                cur.execute("SELECT * FROM condition_status_logs ORDER BY id ASC")
+                cond_rows = cur.fetchall()
+                if cond_rows:
+                    parsed_conds = []
+                    for cr in cond_rows:
+                        c_dt = self._parse_timestamp(cr["recorded_at"])
+                        c_tags = self._extract_cofactor_tags_from_condition(
+                            bool(cr["cold_flu_active"]),
+                            bool(cr["menstruation_active"]),
+                            bool(cr["nsaids_taken"]),
+                            int(cr["fatigue_level"] or 1)
+                        )
+                        parsed_conds.append((c_dt, str(cr["recorded_at"] or "")[:10], c_tags))
+
+                    # 서버 로컬 시간과 SQLite UTC CURRENT_TIMESTAMP 차이 계산
+                    utc_offset = datetime.now().astimezone().utcoffset() or timedelta(0)
+
+                    cur.execute("SELECT id, safe_hours, allergen_tags, cofactor_tags, cofactor_buffer_hours, recorded_at FROM timer_history_logs")
+                    t_rows = cur.fetchall()
+                    for tr in t_rows:
+                        existing_cofs = json.loads(tr["cofactor_tags"]) if tr["cofactor_tags"] else []
+                        if existing_cofs or float(tr["cofactor_buffer_hours"] or 0.0) > 0:
+                            continue
+                        raw_rec = str(tr["recorded_at"] or "")
+                        t_dt = self._parse_timestamp(raw_rec)
+                        if t_dt and "T" not in raw_rec:
+                            t_dt = t_dt + utc_offset
+                        t_date = t_dt.strftime("%Y-%m-%d") if t_dt else raw_rec[:10]
+
+                        matched_cofs = []
+                        if t_dt:
+                            prior = [c[2] for c in parsed_conds if c[0] is not None and c[0] <= t_dt]
+                            if prior:
+                                matched_cofs = prior[-1]
+                        if not matched_cofs and t_date:
+                            same_day = [c[2] for c in parsed_conds if c[1] == t_date and c[2]]
+                            if same_day:
+                                matched_cofs = same_day[-1]
+
+                        if matched_cofs:
+                            p_algs = json.loads(tr["allergen_tags"]) if tr["allergen_tags"] else []
+                            alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                                float(tr["safe_hours"] or 4.0), p_algs, matched_cofs
+                            )
+                            cur.execute(
+                                """UPDATE timer_history_logs
+                                   SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                                   WHERE id = ?""",
+                                (alg_buf, cof_buf, json.dumps(matched_cofs, ensure_ascii=False), eff_hrs, tr["id"])
+                            )
+
+                    # 활성 타이머 및 연결된 최신 이력 동기화
+                    latest_cofs = parsed_conds[-1][2]
+                    if latest_cofs:
+                        cur.execute("SELECT safe_hours, allergen_tags, current_history_id, is_active FROM active_timer_state WHERE id = 1")
+                        act = cur.fetchone()
+                        if act and act["is_active"]:
+                            a_algs = json.loads(act["allergen_tags"]) if act["allergen_tags"] else []
+                            alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                                float(act["safe_hours"] or 4.0), a_algs, latest_cofs
+                            )
+                            cofs_json = json.dumps(latest_cofs, ensure_ascii=False)
+                            cur.execute(
+                                """UPDATE active_timer_state
+                                   SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                                   WHERE id = 1""",
+                                (alg_buf, cof_buf, cofs_json, eff_hrs)
+                            )
+                            if act["current_history_id"]:
+                                cur.execute(
+                                    """UPDATE timer_history_logs
+                                       SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                                       WHERE id = ?""",
+                                    (alg_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"])
+                                )
+                cur.execute("PRAGMA user_version = 1;")
 
             conn.commit()
 
@@ -436,6 +518,12 @@ class StorageManager:
             return [self.get_episode(r["id"]) for r in rows if r["id"]]
 
     def save_condition_status(self, status: MultiConditionStatus):
+        new_cofs = self._extract_cofactor_tags_from_condition(
+            status.cold_flu_active,
+            status.menstruation_active,
+            status.nsaids_taken,
+            status.fatigue_level
+        )
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
@@ -452,6 +540,29 @@ class StorageManager:
                 1 if status.nsaids_taken else 0,
                 status.notes
             ))
+
+            # 현재 활성 타이머가 가동 중이라면 일일 컨디션 보조인자 변경 사항을 활성 타이머 및 연결된 이력에 즉시 동기화
+            cur.execute("SELECT safe_hours, allergen_tags, current_history_id, is_active FROM active_timer_state WHERE id = 1")
+            act = cur.fetchone()
+            if act and act["is_active"]:
+                a_algs = json.loads(act["allergen_tags"]) if act["allergen_tags"] else []
+                alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                    float(act["safe_hours"] or 4.0), a_algs, new_cofs
+                )
+                cofs_json = json.dumps(new_cofs, ensure_ascii=False)
+                cur.execute("""
+                UPDATE active_timer_state
+                SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = 1
+                """, (alg_buf, cof_buf, cofs_json, eff_hrs))
+                if act["current_history_id"]:
+                    cur.execute("""
+                    UPDATE timer_history_logs
+                    SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                    WHERE id = ?
+                    """, (alg_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"]))
+
             conn.commit()
 
     def get_latest_condition_status(self) -> MultiConditionStatus:
@@ -551,6 +662,40 @@ class StorageManager:
     # ------------------ 타이머 지속성 및 히스토리 메서드 ------------------
     HIGH_RISK_ALLERGENS = {"밀가루", "새우", "갑각류", "계란"}
 
+    @staticmethod
+    def _parse_timestamp(ts_str: Optional[str]) -> Optional[datetime]:
+        if not ts_str:
+            return None
+        s = str(ts_str).strip()
+        try:
+            return datetime.fromisoformat(s.replace("Z", ""))
+        except Exception:
+            pass
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(s[:len(fmt) + 2].strip(), fmt)
+            except Exception:
+                continue
+        return None
+
+    @staticmethod
+    def _extract_cofactor_tags_from_condition(
+        cold_flu_active: bool,
+        menstruation_active: bool,
+        nsaids_taken: bool,
+        fatigue_level: int = 1
+    ) -> List[str]:
+        tags = []
+        if cold_flu_active:
+            tags.append("감기")
+        if menstruation_active:
+            tags.append("생리")
+        if nsaids_taken:
+            tags.append("NSAIDs")
+        if int(fatigue_level or 1) >= 4:
+            tags.append("고피로")
+        return tags
+
     @classmethod
     def _compute_timer_buffers(
         cls,
@@ -569,14 +714,12 @@ class StorageManager:
     def _get_latest_cofactor_tags(self) -> List[str]:
         """Reads active cofactor tags from the latest daily condition tracker status."""
         latest = self.get_latest_condition_status()
-        tags = []
-        if latest.cold_flu_active:
-            tags.append("감기")
-        if latest.menstruation_active:
-            tags.append("생리")
-        if latest.nsaids_taken:
-            tags.append("NSAIDs")
-        return tags
+        return self._extract_cofactor_tags_from_condition(
+            latest.cold_flu_active,
+            latest.menstruation_active,
+            latest.nsaids_taken,
+            latest.fatigue_level
+        )
 
     def save_active_timer(
         self,
@@ -662,13 +805,14 @@ class StorageManager:
     ) -> int:
         resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
         alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
+        now_local_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
             INSERT INTO timer_history_logs
             (meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
-             allergen_tags, meal_type, meal_desc, zone_recorded, message)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 meal_time,
                 float(safe_hours),
@@ -680,7 +824,8 @@ class StorageManager:
                 meal_type,
                 meal_desc,
                 zone_recorded,
-                message
+                message,
+                now_local_str
             ))
             new_id = cur.lastrowid
             # 활성 타이머에 최신 이력 ID 연결
@@ -801,22 +946,56 @@ class StorageManager:
                 episode_triggers_text.append(ep.suspected_triggers)
 
         correlated_meals = []
+        compound_risk_meals = []
+        eff_hours_sum = 0.0
+        recent_7d_cutoff = datetime.now() - timedelta(days=7)
+        recent_7d_total = 0
+        recent_7d_allergen = 0
+        meal_type_allergen_counts = Counter()
+        meal_type_eff_sums: Dict[str, float] = {}
+
         for l in logs:
             mtype = l.get("meal_type") or "식사"
             meal_type_counts[mtype] += 1
 
+            eff_h = float(l.get("effective_safe_hours") or l.get("safe_hours") or 4.0)
+            eff_hours_sum += eff_h
+            meal_type_eff_sums[mtype] = meal_type_eff_sums.get(mtype, 0.0) + eff_h
+
             tags = l.get("allergen_tags") or []
-            if tags:
+            cof_tags = l.get("cofactor_tags") or []
+            has_alg = len(tags) > 0
+            has_cof = len(cof_tags) > 0 or float(l.get("cofactor_buffer_hours") or 0.0) > 0
+
+            if has_alg:
+                meal_type_allergen_counts[mtype] += 1
                 for t in tags:
                     allergen_counts[t] += 1
             else:
                 allergen_free_count += 1
+
+            rec_dt = self._parse_timestamp(l.get("recorded_at"))
+            if rec_dt and rec_dt >= recent_7d_cutoff:
+                recent_7d_total += 1
+                if has_alg:
+                    recent_7d_allergen += 1
 
             desc = (l.get("meal_desc") or "").strip()
             if desc:
                 menu_counts[desc] += 1
                 if desc not in menu_allergens and tags:
                     menu_allergens[desc] = tags
+
+            if has_alg and has_cof:
+                compound_risk_meals.append({
+                    "id": l["id"],
+                    "recorded_at": l["recorded_at"],
+                    "meal_type": mtype,
+                    "meal_desc": desc or "(메뉴 미기재)",
+                    "allergen_tags": tags,
+                    "cofactor_tags": cof_tags,
+                    "effective_safe_hours": round(eff_h, 1)
+                })
 
             rec_date = str(l.get("recorded_at") or "")[:10]
             date_match = rec_date in episode_dates
@@ -843,6 +1022,22 @@ class StorageManager:
             for name, cnt in menu_counts.most_common(10)
         ]
 
+        meal_type_risk = []
+        for mt in ["아침", "점심", "저녁", "간식/야식"]:
+            cnt = meal_type_counts.get(mt, 0)
+            alg_cnt = meal_type_allergen_counts.get(mt, 0)
+            ratio = round((alg_cnt / cnt) * 100) if cnt > 0 else 0
+            avg_h = round(meal_type_eff_sums.get(mt, 0.0) / cnt, 1) if cnt > 0 else 0.0
+            meal_type_risk.append({
+                "meal_type": mt,
+                "total_count": cnt,
+                "allergen_count": alg_cnt,
+                "allergen_ratio": ratio,
+                "avg_effective_hours": avg_h
+            })
+
+        avg_eff_hours = round(eff_hours_sum / len(logs), 1) if logs else 0.0
+
         return {
             "total_meals": len(logs),
             "allergen_free_count": allergen_free_count,
@@ -850,7 +1045,15 @@ class StorageManager:
             "meal_type_counts": dict(meal_type_counts),
             "allergen_counts": dict(allergen_counts),
             "frequent_meals": frequent_meals,
-            "correlated_meals": correlated_meals[:10]
+            "correlated_meals": correlated_meals[:10],
+            "risk_patterns": {
+                "avg_effective_safe_hours": avg_eff_hours,
+                "compound_risk_count": len(compound_risk_meals),
+                "recent_7d_total": recent_7d_total,
+                "recent_7d_allergen": recent_7d_allergen,
+                "meal_type_risk": meal_type_risk,
+                "compound_risk_meals": compound_risk_meals[:5]
+            }
         }
 
     # ------------------ 데이터 무결성 검증 및 JSON 백업/복원 ------------------
