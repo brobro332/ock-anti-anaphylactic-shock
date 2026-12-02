@@ -145,13 +145,17 @@ class HistParser:
             t_lines = table_section.group(1).strip().split("\n")
             for t_line in t_lines:
                 t_line = t_line.strip()
-                if not t_line.startswith("|") or ":---" in t_line or "시간" in t_line:
+                if not t_line.startswith("|"):
                     continue
-                parts = [p.strip() for p in t_line.split("|") if p.strip()]
-                if len(parts) >= 2:
-                    t_time = parts[0].replace("**", "")
-                    symptoms = parts[1].replace("<br>", "\n")
-                    response = parts[2].replace("<br>", "\n") if len(parts) >= 3 else ""
+                if re.match(r"^\|[\s|:-]+\|$", t_line):
+                    continue
+                raw_parts = [p.strip() for p in t_line.strip("|").split("|")]
+                if not raw_parts or raw_parts[0].replace("**", "").strip() == "시간":
+                    continue
+                if len(raw_parts) >= 2:
+                    t_time = raw_parts[0].replace("**", "").strip()
+                    symptoms = re.sub(r"<br\s*/?>", "\n", raw_parts[1], flags=re.IGNORECASE).strip()
+                    response = re.sub(r"<br\s*/?>", "\n", raw_parts[2], flags=re.IGNORECASE).strip() if len(raw_parts) >= 3 else ""
                     desc = f"증상: {symptoms}"
                     if response:
                         desc += f" | 조치: {response}"

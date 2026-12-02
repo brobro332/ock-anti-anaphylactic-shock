@@ -220,6 +220,54 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertFalse(v_tampered["is_valid"])
         self.assertFalse(v_tampered["checksum_matched"])
 
+    def test_timeline_multiline_hyphen_symptoms_do_not_break_report_table(self):
+        """시계열 경과 표 셀 내 '-' 목록 및 <br> 줄바꿈이 리포트 표를 깨뜨리지 않는지 검증"""
+        sample_md = """## 1. 기본 의료 프로필 (고정 정보)
+* **총 알레르기 수치:** 1700
+* **주요 알레르겐:** 밀가루, 계란
+
+## 2. 아나필락시스 증상 기록
+* **발생 일시:** 2026년 11월 29일 (일) 21:10경
+* **추정 유발 요인:** 치킨버거 (밀가루)
+* **보조 인자:** 식후 춤
+* **사진 기록 여부:** [ ] 있음 / [x] 없음
+
+### ① 발생 전 섭취 및 활동 이력 (발생 4~6시간 이내)
+* **19:00 ~ 20:00 (식사/간식):** 치킨버거 세트 (밀가루)
+
+### ② 시간대별 증상 및 대처 경과
+| 시간 | 증상 및 상태 | 대처 및 경과 |
+| :--- | :--- | :--- |
+| **21:30** | - 기존 증상 지속 및 악화<br>- 점점 부어오름(부종) 및 따가움 동반 | - 에피니온 정 1알 복용<br>- 1시간 경과 관찰 |
+| **22:00** | - 기립 시 시야가 보이지 않음 | - 소파에 누워 안정 |
+
+### ③ 계통별 증상 체크
+* **피부:** [x] 두드러기/발진 [x] 붓기
+* **심혈관/신경:** [x] 시야 흐림/소실
+
+### ④ 응급 조치 및 진료 참고 메모
+* **에피네프린 자가주사제 사용 여부:** [ ] 사용 / [x] 미사용
+* **천식 호흡기 사용 여부:** [ ] 사용 / [x] 미사용
+* **최종 증상 소실 시간:** 23:00경
+* **특이사항:** 테스트 기록
+"""
+        profile, episode = HistParser.parse_content(sample_md, filepath="hist/20261129.md")
+        report = MedicalReporter.generate_markdown_report(episode, profile)
+
+        # 섹션 3 표 추출 및 모든 행이 단일 라인(| ... |)으로 유지되는지 확인
+        sec3 = report.split("## 3. 시계열 경과")[1].split("## 4. 응급 처치")[0]
+        table_lines = [ln.strip() for ln in sec3.splitlines() if ln.strip() and ln.strip() != "---"]
+        # 첫 줄은 섹션 헤더 잔여(" (2026년 ...)")
+        row_lines = table_lines[1:]
+        self.assertGreaterEqual(len(row_lines), 4)
+        for row in row_lines:
+            self.assertTrue(row.startswith("|") and row.endswith("|"), f"깨진 표 행 감지: {row}")
+
+        joined = "\n".join(row_lines)
+        self.assertIn("- 기존 증상 지속 및 악화<br>- 점점 부어오름(부종) 및 따가움 동반", joined)
+        self.assertIn("- 1시간 경과 관찰", joined)
+        self.assertIn("**22:00**", joined)
+
 
 if __name__ == "__main__":
     unittest.main()

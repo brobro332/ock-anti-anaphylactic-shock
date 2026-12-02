@@ -15,6 +15,20 @@ from .analyzer import CausalAnalyzer
 class MedicalReporter:
     """Generates standardized Clinical Summary Reports for Doctor Consultations."""
 
+    @staticmethod
+    def _sanitize_table_cell(text: Optional[str], format_symptom_parts: bool = False) -> str:
+        """Sanitizes text so Markdown table rows never break across lines or unescaped pipes."""
+        if not text:
+            return ""
+        cleaned = str(text).replace("\r\n", "\n").replace("\r", "\n")
+        if format_symptom_parts:
+            cleaned = cleaned.replace(" | 조치:", "\n**조치:**")
+            if cleaned.startswith("증상:"):
+                cleaned = "**증상:**" + cleaned[len("증상:"):]
+        cleaned = cleaned.replace("|", "/")
+        lines = [line.strip() for line in cleaned.split("\n") if line.strip()]
+        return "<br>".join(lines)
+
     @classmethod
     def generate_markdown_report(cls, episode: Episode, profile: PatientProfile) -> str:
         s = episode.symptoms
@@ -98,8 +112,9 @@ class MedicalReporter:
         ])
 
         for ev in episode.timeline:
-            safe_desc = (ev.description or "").replace("|", "/")
-            lines.append(f"| **{ev.time_str}** | {ev.event_type.name} | {safe_desc} |")
+            safe_time = cls._sanitize_table_cell(ev.time_str)
+            safe_desc = cls._sanitize_table_cell(ev.description, format_symptom_parts=True)
+            lines.append(f"| **{safe_time}** | {ev.event_type.name} | {safe_desc} |")
 
         lines.extend([
             "",
@@ -198,8 +213,8 @@ class MedicalReporter:
                     sev = "주의 (경증/단일계통)"
 
                 epi_str = f"투여 ({ep.emergency.epinephrine_time or '시각미상'})" if ep.emergency.epinephrine_used else "미사용"
-                trig = (ep.suspected_triggers or "미기재").replace("|", "/")
-                cof = (ep.cofactors or "미기재").replace("|", "/")
+                trig = cls._sanitize_table_cell(ep.suspected_triggers or "미기재")
+                cof = cls._sanitize_table_cell(ep.cofactors or "미기재")
                 lines.append(f"| **{ep.incident_date}** ({ep.onset_time}) | {trig} | {cof} | {sys_str} ({s.affected_organ_count}개) | {sev} | {epi_str} |")
 
         lines.extend([

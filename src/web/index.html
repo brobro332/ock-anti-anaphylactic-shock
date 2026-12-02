@@ -2260,15 +2260,19 @@
         if (cells.length > colCount) {
           cells = cells.slice(0, colCount - 1).concat([cells.slice(colCount - 1).join(' / ')]);
         }
-        html.push('<tr>' + cells.map(c => {
+        html.push('<tr>' + cells.map((c, colIdx) => {
           let formatted = formatInline(c);
           const plain = c.replace(/\*/g, '').trim();
-          if (plain.includes('심각') || plain.includes('위험') || plain.includes('저혈압 쇼크')) {
-            formatted = `<span class="med-badge-inline med-badge-danger">${formatted}</span>`;
-          } else if (plain.includes('주의') || plain.includes('소화기 증상')) {
-            formatted = `<span class="med-badge-inline med-badge-warning">${formatted}</span>`;
-          } else if (plain === '정상' || plain.startsWith('투여') || plain.includes('적절 대응')) {
-            formatted = `<span class="med-badge-inline med-badge-safe">${formatted}</span>`;
+          const colHeader = (headerCells[colIdx] || '').trim();
+          const isBadgeCol = colHeader.includes('주의도') || colHeader.includes('중증도') || colHeader.includes('에피네프린') || colHeader.includes('해석');
+          if (isBadgeCol && !formatted.includes('<br>')) {
+            if (plain.includes('심각') || plain.includes('위험') || plain.includes('저혈압 쇼크')) {
+              formatted = `<span class="med-badge-inline med-badge-danger">${formatted}</span>`;
+            } else if (plain.includes('주의') || plain.includes('소화기 증상')) {
+              formatted = `<span class="med-badge-inline med-badge-warning">${formatted}</span>`;
+            } else if (plain === '정상' || plain.startsWith('투여') || plain.includes('적절 대응')) {
+              formatted = `<span class="med-badge-inline med-badge-safe">${formatted}</span>`;
+            }
           }
           return `<td>${formatted}</td>`;
         }).join('') + '</tr>');
@@ -2290,6 +2294,11 @@
         tableRows.push(line);
         continue;
       } else if (inTable) {
+        const prevRow = tableRows[tableRows.length - 1] || '';
+        if (line.length > 0 && !prevRow.endsWith('|') && !line.startsWith('#') && line !== '---') {
+          tableRows[tableRows.length - 1] = prevRow + '<br>' + line;
+          continue;
+        }
         flushTable();
       }
 
