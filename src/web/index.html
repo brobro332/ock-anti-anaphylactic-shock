@@ -1037,6 +1037,21 @@
       vertical-align: top;
       word-break: keep-all;
     }
+    .med-cell-label {
+      font-weight: 800;
+      color: #0f172a;
+      margin-top: 4px;
+    }
+    .med-cell-label:first-child { margin-top: 0; }
+    .med-cell-bullet {
+      padding-left: 16px;
+      text-indent: -10px;
+      line-height: 1.48;
+    }
+    .med-cell-line {
+      padding-left: 16px;
+      line-height: 1.48;
+    }
     .med-table tr:nth-child(even) td { background-color: #fafbfc; }
     .med-badge-inline {
       display: inline-block;
@@ -2273,6 +2288,19 @@
             } else if (plain === '정상' || plain.startsWith('투여') || plain.includes('적절 대응')) {
               formatted = `<span class="med-badge-inline med-badge-safe">${formatted}</span>`;
             }
+          } else if (formatted.includes('<br>')) {
+            const subLines = formatted.split('<br>').map(s => s.trim()).filter(Boolean);
+            let underLabel = false;
+            formatted = subLines.map(sl => {
+              if (/^<strong>(증상|조치):?<\/strong>$/.test(sl) || /^(증상|조치):$/.test(sl)) {
+                underLabel = true;
+                return `<div class="med-cell-label">${sl}</div>`;
+              }
+              if (/^(•|-)\s*/.test(sl)) {
+                return `<div class="med-cell-bullet">${sl}</div>`;
+              }
+              return `<div class="${underLabel ? 'med-cell-line' : ''}">${sl}</div>`;
+            }).join('');
           }
           return `<td>${formatted}</td>`;
         }).join('') + '</tr>');
@@ -2431,6 +2459,14 @@
     return arr;
   }
 
+  function getSelectedCofactors() {
+    const arr = [];
+    if (document.getElementById('cofCold').checked) arr.push('감기');
+    if (document.getElementById('cofPeriod').checked) arr.push('생리');
+    if (document.getElementById('cofNsaids').checked) arr.push('NSAIDs');
+    return arr;
+  }
+
   function updateMealBadge() {
     const type = document.getElementById('mealTypeSelect').value;
     const desc = document.getElementById('mealDescInput').value.trim();
@@ -2486,6 +2522,7 @@
       meal_time: mealTimeVal,
       safe_hours: parseFloat(document.getElementById('safeHoursSlider').value),
       allergen_tags: getSelectedAllergens(),
+      cofactor_tags: getSelectedCofactors(),
       meal_type: document.getElementById('mealTypeSelect').value,
       meal_desc: document.getElementById('mealDescInput').value.trim(),
       sync_history: true
@@ -2541,10 +2578,12 @@
     calcTimer();
 
     const allergens = getSelectedAllergens();
+    const cofactors = getSelectedCofactors();
     const payload = {
       meal_time: mealTimeVal,
       safe_hours: parseFloat(document.getElementById('safeHoursSlider').value),
       allergen_tags: allergens,
+      cofactor_tags: cofactors,
       meal_type: document.getElementById('mealTypeSelect').value,
       meal_desc: document.getElementById('mealDescInput').value.trim()
     };
@@ -2561,6 +2600,7 @@
           meal_time: payload.meal_time,
           safe_hours: payload.safe_hours,
           allergen_tags: allergens,
+          cofactor_tags: cofactors,
           meal_type: payload.meal_type,
           meal_desc: payload.meal_desc,
           zone: document.getElementById('timerZone').innerText,
@@ -2695,8 +2735,30 @@
       }).catch(() => {});
   }
 
+  function formatSafetyHoursCell(l) {
+    const baseHrs = Number(l.safe_hours || 4.0);
+    const algBuf = Number(l.allergen_buffer_hours || 0);
+    const cofBuf = Number(l.cofactor_buffer_hours || 0);
+    const effHrs = (l.effective_safe_hours !== undefined && l.effective_safe_hours !== null)
+      ? Number(l.effective_safe_hours)
+      : (baseHrs + algBuf + cofBuf);
+    const cofTags = l.cofactor_tags || [];
+    const parts = [`기본 ${baseHrs.toFixed(1)}`];
+    if (algBuf > 0) parts.push(`알레르겐 +${algBuf.toFixed(1)}`);
+    if (cofBuf > 0) parts.push(`컨디션 +${cofBuf.toFixed(1)}${cofTags.length ? `(${cofTags.join(',')})` : ''}`);
+
+    if (algBuf > 0 || cofBuf > 0) {
+      return `
+        <div><strong style="color: var(--primary);">${effHrs.toFixed(1)}시간</strong></div>
+        <div style="font-size: 0.7rem; color: var(--text-muted); white-space: nowrap;">${escapeHtml(parts.join(' / '))}</div>
+      `;
+    }
+    return `<strong>${effHrs.toFixed(1)}시간</strong>`;
+  }
+
   function renderMealHistoryRow(l, tablePrefix) {
     const tags = l.allergen_tags || [];
+    const cofTags = l.cofactor_tags || [];
     const recDate = l.recorded_at ? String(l.recorded_at).slice(5, 16).replace('T', ' ') : '-';
 
     if (editingHistoryId === `${tablePrefix}_${l.id}`) {
@@ -2712,7 +2774,14 @@
             </div>
           </td>
           <td><input type="time" id="edTime_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:100px; padding:4px; font-size:0.78rem;"></td>
-          <td><input type="number" step="0.5" min="2" max="6" id="edHrs_${tablePrefix}_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;"></td>
+          <td>
+            <input type="number" step="0.5" min="2" max="6" id="edHrs_${tablePrefix}_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;" title="기본 안전 시간">
+            <div style="margin-top:3px; white-space:nowrap;">
+              <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edCold_${tablePrefix}_${l.id}" ${cofTags.includes('감기')?'checked':''}>감기</label>
+              <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edPeriod_${tablePrefix}_${l.id}" ${cofTags.includes('생리')?'checked':''}>생리</label>
+              <label style="display:inline-flex; font-size:0.7rem;"><input type="checkbox" id="edNsaids_${tablePrefix}_${l.id}" ${cofTags.includes('NSAIDs')?'checked':''}>NSAIDs</label>
+            </div>
+          </td>
           <td style="white-space:nowrap;">
             <label style="display:inline-flex; margin-right:6px; font-size:0.75rem;"><input type="checkbox" id="edW_${tablePrefix}_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
             <label style="display:inline-flex; margin-right:6px; font-size:0.75rem;"><input type="checkbox" id="edS_${tablePrefix}_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
@@ -2729,6 +2798,7 @@
     const algHtml = tags.length
       ? tags.map(t => `<span class="pill pill-danger" style="margin-right:3px;">${escapeHtml(t)}</span>`).join('')
       : '<span style="color:var(--text-muted);">없음</span>';
+    const safetyHtml = formatSafetyHoursCell(l);
 
     if (tablePrefix === 'full') {
       return `
@@ -2737,7 +2807,7 @@
           <td><span class="pill pill-neutral">${escapeHtml(l.meal_type || '식사')}</span></td>
           <td>${escapeHtml(l.meal_desc || '-')}</td>
           <td style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
-          <td style="white-space:nowrap;">${l.safe_hours}시간</td>
+          <td>${safetyHtml}</td>
           <td>${algHtml}</td>
           <td style="white-space:nowrap;">
             <button class="btn-sm-edit" onclick="startHistoryRowEdit(${l.id}, 'full')">수정</button>
@@ -2752,7 +2822,7 @@
         <td style="white-space:nowrap;">${escapeHtml(recDate)}</td>
         <td><strong>[${escapeHtml(l.meal_type || '식사')}]</strong> ${escapeHtml(l.meal_desc || '-')}</td>
         <td style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
-        <td style="white-space:nowrap;">${l.safe_hours}시간</td>
+        <td>${safetyHtml}</td>
         <td>${algHtml}</td>
         <td style="white-space:nowrap;">
           <button class="btn-sm-edit" onclick="startHistoryRowEdit(${l.id}, 'timer')">수정</button>
@@ -2789,13 +2859,19 @@
     if (document.getElementById(`edS_${prefix}_${id}`).checked) tags.push('새우');
     if (document.getElementById(`edE_${prefix}_${id}`).checked) tags.push('계란');
 
+    const cofTags = [];
+    if (document.getElementById(`edCold_${prefix}_${id}`)?.checked) cofTags.push('감기');
+    if (document.getElementById(`edPeriod_${prefix}_${id}`)?.checked) cofTags.push('생리');
+    if (document.getElementById(`edNsaids_${prefix}_${id}`)?.checked) cofTags.push('NSAIDs');
+
     const payload = {
       id: id,
       meal_type: document.getElementById(`edType_${prefix}_${id}`).value,
       meal_desc: document.getElementById(`edDesc_${prefix}_${id}`).value.trim(),
       meal_time: document.getElementById(`edTime_${prefix}_${id}`).value,
       safe_hours: parseFloat(document.getElementById(`edHrs_${prefix}_${id}`).value) || 4.0,
-      allergen_tags: tags
+      allergen_tags: tags,
+      cofactor_tags: cofTags
     };
 
     fetch('/api/timer/history/update', {
@@ -2980,6 +3056,7 @@
       // full table has 7 cols; reuse editor with colspan handling
       if (editingHistoryId === `full_${l.id}`) {
         const tags = l.allergen_tags || [];
+        const cofTags = l.cofactor_tags || [];
         const recDate = l.recorded_at ? String(l.recorded_at).slice(5, 16).replace('T', ' ') : '-';
         return `
           <tr style="background:#eff6ff;">
@@ -2991,7 +3068,14 @@
             </td>
             <td><input type="text" id="edDesc_full_${l.id}" value="${escapeHtml(l.meal_desc || '')}" style="padding:4px 6px; font-size:0.78rem;"></td>
             <td><input type="time" id="edTime_full_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:100px; padding:4px; font-size:0.78rem;"></td>
-            <td><input type="number" step="0.5" min="2" max="6" id="edHrs_full_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;"></td>
+            <td>
+              <input type="number" step="0.5" min="2" max="6" id="edHrs_full_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;" title="기본 안전 시간">
+              <div style="margin-top:3px; white-space:nowrap;">
+                <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edCold_full_${l.id}" ${cofTags.includes('감기')?'checked':''}>감기</label>
+                <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edPeriod_full_${l.id}" ${cofTags.includes('생리')?'checked':''}>생리</label>
+                <label style="display:inline-flex; font-size:0.7rem;"><input type="checkbox" id="edNsaids_full_${l.id}" ${cofTags.includes('NSAIDs')?'checked':''}>NSAIDs</label>
+              </div>
+            </td>
             <td style="white-space:nowrap;">
               <label style="display:inline-flex; margin-right:5px; font-size:0.75rem;"><input type="checkbox" id="edW_full_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
               <label style="display:inline-flex; margin-right:5px; font-size:0.75rem;"><input type="checkbox" id="edS_full_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
@@ -3345,6 +3429,10 @@
             .med-meta-table, .med-table { width: 100%; border-collapse: collapse; margin: 4px 0 7px 0; font-size: 11px; }
             .med-meta-table th, .med-table th { background: #f1f5f9; font-weight: 700; text-align: left; padding: 4px 6px; border: 1px solid #94a3b8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .med-meta-table td, .med-table td { padding: 4px 6px; border: 1px solid #94a3b8; vertical-align: top; }
+            .med-cell-label { font-weight: 800; color: #0f172a; margin-top: 3px; }
+            .med-cell-label:first-child { margin-top: 0; }
+            .med-cell-bullet { padding-left: 14px; text-indent: -9px; line-height: 1.42; }
+            .med-cell-line { padding-left: 14px; line-height: 1.42; }
             .med-meta-table th { width: 16%; white-space: nowrap; }
             .med-meta-table td { width: 34%; }
             .med-ol { margin: 4px 0 6px 16px; font-size: 11px; }

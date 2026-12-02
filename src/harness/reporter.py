@@ -22,9 +22,9 @@ class MedicalReporter:
             return ""
         cleaned = str(text).replace("\r\n", "\n").replace("\r", "\n")
         if format_symptom_parts:
-            cleaned = cleaned.replace(" | 조치:", "\n**조치:**")
+            cleaned = cleaned.replace(" | 조치:", "\n**조치:**\n")
             if cleaned.startswith("증상:"):
-                cleaned = "**증상:**" + cleaned[len("증상:"):]
+                cleaned = "**증상:**\n" + cleaned[len("증상:"):].lstrip()
         cleaned = cleaned.replace("|", "/")
         lines = [line.strip() for line in cleaned.split("\n") if line.strip()]
         return "<br>".join(lines)

@@ -158,6 +158,10 @@ class StorageManager:
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 meal_time TEXT NOT NULL,
                 safe_hours REAL DEFAULT 4.0,
+                allergen_buffer_hours REAL DEFAULT 0.0,
+                cofactor_buffer_hours REAL DEFAULT 0.0,
+                cofactor_tags TEXT DEFAULT '[]',
+                effective_safe_hours REAL DEFAULT 4.0,
                 allergen_tags TEXT,
                 meal_type TEXT DEFAULT '식사',
                 meal_desc TEXT DEFAULT '',
@@ -173,6 +177,10 @@ class StorageManager:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 meal_time TEXT NOT NULL,
                 safe_hours REAL DEFAULT 4.0,
+                allergen_buffer_hours REAL DEFAULT 0.0,
+                cofactor_buffer_hours REAL DEFAULT 0.0,
+                cofactor_tags TEXT DEFAULT '[]',
+                effective_safe_hours REAL,
                 allergen_tags TEXT,
                 meal_type TEXT DEFAULT '식사',
                 meal_desc TEXT DEFAULT '',
@@ -184,7 +192,14 @@ class StorageManager:
 
             # 기존 DB 호환용 마이그레이션 (컬럼이 없을 경우 추가)
             for tbl in ["active_timer_state", "timer_history_logs"]:
-                for col in [("meal_type", "TEXT DEFAULT '식사'"), ("meal_desc", "TEXT DEFAULT ''")]:
+                for col in [
+                    ("meal_type", "TEXT DEFAULT '식사'"),
+                    ("meal_desc", "TEXT DEFAULT ''"),
+                    ("allergen_buffer_hours", "REAL DEFAULT 0.0"),
+                    ("cofactor_buffer_hours", "REAL DEFAULT 0.0"),
+                    ("cofactor_tags", "TEXT DEFAULT '[]'"),
+                    ("effective_safe_hours", "REAL")
+                ]:
                     try:
                         cur.execute(f"ALTER TABLE {tbl} ADD COLUMN {col[0]} {col[1]};")
                     except sqlite3.OperationalError:
@@ -193,6 +208,21 @@ class StorageManager:
                 cur.execute("ALTER TABLE active_timer_state ADD COLUMN current_history_id INTEGER;")
             except sqlite3.OperationalError:
                 pass
+
+            # 기존 행 중 effective_safe_hours가 비어 있는 레코드 자동 보정 (기존 데이터 무손실 유지)
+            for tbl in ["active_timer_state", "timer_history_logs"]:
+                cur.execute(f"SELECT id, safe_hours, allergen_tags, cofactor_tags FROM {tbl} WHERE effective_safe_hours IS NULL")
+                pending_rows = cur.fetchall()
+                for pr in pending_rows:
+                    p_algs = json.loads(pr["allergen_tags"]) if pr["allergen_tags"] else []
+                    p_cofs = json.loads(pr["cofactor_tags"]) if pr["cofactor_tags"] else []
+                    alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                        float(pr["safe_hours"] or 4.0), p_algs, p_cofs
+                    )
+                    cur.execute(
+                        f"UPDATE {tbl} SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, effective_safe_hours = ? WHERE id = ?",
+                        (alg_buf, cof_buf, eff_hrs, pr["id"])
+                    )
 
             conn.commit()
 
@@ -519,6 +549,35 @@ class StorageManager:
         return count
 
     # ------------------ 타이머 지속성 및 히스토리 메서드 ------------------
+    HIGH_RISK_ALLERGENS = {"밀가루", "새우", "갑각류", "계란"}
+
+    @classmethod
+    def _compute_timer_buffers(
+        cls,
+        safe_hours: float,
+        allergen_tags: Optional[List[str]] = None,
+        cofactor_tags: Optional[List[str]] = None
+    ):
+        """Computes (allergen_buffer_hours, cofactor_buffer_hours, effective_safe_hours)."""
+        algs = allergen_tags or []
+        cofs = cofactor_tags or []
+        alg_buf = 1.0 if any(a in cls.HIGH_RISK_ALLERGENS for a in algs) else 0.0
+        cof_buf = 0.5 if len(cofs) > 0 else 0.0
+        eff = round(float(safe_hours) + alg_buf + cof_buf, 2)
+        return alg_buf, cof_buf, eff
+
+    def _get_latest_cofactor_tags(self) -> List[str]:
+        """Reads active cofactor tags from the latest daily condition tracker status."""
+        latest = self.get_latest_condition_status()
+        tags = []
+        if latest.cold_flu_active:
+            tags.append("감기")
+        if latest.menstruation_active:
+            tags.append("생리")
+        if latest.nsaids_taken:
+            tags.append("NSAIDs")
+        return tags
+
     def save_active_timer(
         self,
         meal_time: str,
@@ -527,8 +586,11 @@ class StorageManager:
         meal_type: str = "식사",
         meal_desc: str = "",
         is_active: bool = True,
-        current_history_id: Optional[int] = None
+        current_history_id: Optional[int] = None,
+        cofactor_tags: Optional[List[str]] = None
     ):
+        resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
+        alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
         with self._get_connection() as conn:
             cur = conn.cursor()
             if current_history_id is None:
@@ -538,11 +600,16 @@ class StorageManager:
                     current_history_id = existing["current_history_id"]
             cur.execute("""
             INSERT OR REPLACE INTO active_timer_state
-            (id, meal_time, safe_hours, allergen_tags, meal_type, meal_desc, is_active, current_history_id, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            (id, meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
+             allergen_tags, meal_type, meal_desc, is_active, current_history_id, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """, (
                 meal_time,
-                safe_hours,
+                float(safe_hours),
+                alg_buf,
+                cof_buf,
+                json.dumps(resolved_cofs, ensure_ascii=False),
+                eff_hours,
                 json.dumps(allergen_tags, ensure_ascii=False),
                 meal_type,
                 meal_desc,
@@ -558,10 +625,17 @@ class StorageManager:
             row = cur.fetchone()
             if not row or not row["is_active"]:
                 return None
+            algs = json.loads(row["allergen_tags"]) if row["allergen_tags"] else []
+            cofs = json.loads(row["cofactor_tags"]) if ("cofactor_tags" in row.keys() and row["cofactor_tags"]) else []
+            alg_buf, cof_buf, calc_eff = self._compute_timer_buffers(float(row["safe_hours"] or 4.0), algs, cofs)
             return {
                 "meal_time": row["meal_time"],
                 "safe_hours": row["safe_hours"],
-                "allergen_tags": json.loads(row["allergen_tags"]) if row["allergen_tags"] else [],
+                "allergen_buffer_hours": row["allergen_buffer_hours"] if ("allergen_buffer_hours" in row.keys() and row["allergen_buffer_hours"] is not None) else alg_buf,
+                "cofactor_buffer_hours": row["cofactor_buffer_hours"] if ("cofactor_buffer_hours" in row.keys() and row["cofactor_buffer_hours"] is not None) else cof_buf,
+                "cofactor_tags": cofs,
+                "effective_safe_hours": row["effective_safe_hours"] if ("effective_safe_hours" in row.keys() and row["effective_safe_hours"] is not None) else calc_eff,
+                "allergen_tags": algs,
                 "meal_type": row["meal_type"] if "meal_type" in row.keys() else "식사",
                 "meal_desc": row["meal_desc"] if "meal_desc" in row.keys() else "",
                 "is_active": bool(row["is_active"]),
@@ -583,16 +657,25 @@ class StorageManager:
         meal_type: str = "식사",
         meal_desc: str = "",
         zone_recorded: str = "",
-        message: str = ""
+        message: str = "",
+        cofactor_tags: Optional[List[str]] = None
     ) -> int:
+        resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
+        alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
-            INSERT INTO timer_history_logs (meal_time, safe_hours, allergen_tags, meal_type, meal_desc, zone_recorded, message)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO timer_history_logs
+            (meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
+             allergen_tags, meal_type, meal_desc, zone_recorded, message)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 meal_time,
-                safe_hours,
+                float(safe_hours),
+                alg_buf,
+                cof_buf,
+                json.dumps(resolved_cofs, ensure_ascii=False),
+                eff_hours,
                 json.dumps(allergen_tags, ensure_ascii=False),
                 meal_type,
                 meal_desc,
@@ -612,9 +695,10 @@ class StorageManager:
         meal_desc: Optional[str] = None,
         meal_time: Optional[str] = None,
         safe_hours: Optional[float] = None,
-        allergen_tags: Optional[List[str]] = None
+        allergen_tags: Optional[List[str]] = None,
+        cofactor_tags: Optional[List[str]] = None
     ) -> bool:
-        """Updates meal/timer fields on an existing timer_history_logs row."""
+        """Updates meal/timer fields on an existing timer_history_logs row and recalculates effective safe hours."""
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT * FROM timer_history_logs WHERE id = ?", (history_id,))
@@ -625,25 +709,34 @@ class StorageManager:
             new_type = meal_type if meal_type is not None else row["meal_type"]
             new_desc = meal_desc if meal_desc is not None else row["meal_desc"]
             new_time = meal_time if meal_time is not None else row["meal_time"]
-            new_hours = float(safe_hours) if safe_hours is not None else row["safe_hours"]
-            new_tags = (
-                json.dumps(allergen_tags, ensure_ascii=False)
-                if allergen_tags is not None
-                else row["allergen_tags"]
-            )
+            new_hours = float(safe_hours) if safe_hours is not None else float(row["safe_hours"] or 4.0)
+
+            existing_algs = json.loads(row["allergen_tags"]) if row["allergen_tags"] else []
+            new_algs_list = list(allergen_tags) if allergen_tags is not None else existing_algs
+            new_tags = json.dumps(new_algs_list, ensure_ascii=False)
+
+            existing_cofs = json.loads(row["cofactor_tags"]) if ("cofactor_tags" in row.keys() and row["cofactor_tags"]) else []
+            new_cofs_list = list(cofactor_tags) if cofactor_tags is not None else existing_cofs
+            new_cofs_json = json.dumps(new_cofs_list, ensure_ascii=False)
+
+            alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(new_hours, new_algs_list, new_cofs_list)
 
             cur.execute("""
             UPDATE timer_history_logs
-            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?, allergen_tags = ?
+            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
+                allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
+                allergen_tags = ?
             WHERE id = ?
-            """, (new_type, new_desc, new_time, new_hours, new_tags, history_id))
+            """, (new_type, new_desc, new_time, new_hours, alg_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
 
             # 현재 활성 타이머가 이 이력과 연결되어 있다면 활성 타이머 상태도 함께 동기화
             cur.execute("""
             UPDATE active_timer_state
-            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?, allergen_tags = ?, updated_at = CURRENT_TIMESTAMP
+            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
+                allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
+                allergen_tags = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = 1 AND current_history_id = ?
-            """, (new_type, new_desc, new_time, new_hours, new_tags, history_id))
+            """, (new_type, new_desc, new_time, new_hours, alg_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
 
             conn.commit()
             return True
@@ -655,11 +748,18 @@ class StorageManager:
             rows = cur.fetchall()
             logs = []
             for r in rows:
+                algs = json.loads(r["allergen_tags"]) if r["allergen_tags"] else []
+                cofs = json.loads(r["cofactor_tags"]) if ("cofactor_tags" in r.keys() and r["cofactor_tags"]) else []
+                alg_buf, cof_buf, calc_eff = self._compute_timer_buffers(float(r["safe_hours"] or 4.0), algs, cofs)
                 logs.append({
                     "id": r["id"],
                     "meal_time": r["meal_time"],
                     "safe_hours": r["safe_hours"],
-                    "allergen_tags": json.loads(r["allergen_tags"]) if r["allergen_tags"] else [],
+                    "allergen_buffer_hours": r["allergen_buffer_hours"] if ("allergen_buffer_hours" in r.keys() and r["allergen_buffer_hours"] is not None) else alg_buf,
+                    "cofactor_buffer_hours": r["cofactor_buffer_hours"] if ("cofactor_buffer_hours" in r.keys() and r["cofactor_buffer_hours"] is not None) else cof_buf,
+                    "cofactor_tags": cofs,
+                    "effective_safe_hours": r["effective_safe_hours"] if ("effective_safe_hours" in r.keys() and r["effective_safe_hours"] is not None) else calc_eff,
+                    "allergen_tags": algs,
                     "meal_type": r["meal_type"] if "meal_type" in r.keys() else "식사",
                     "meal_desc": r["meal_desc"] if "meal_desc" in r.keys() else "",
                     "zone_recorded": r["zone_recorded"],
@@ -1027,14 +1127,23 @@ class StorageManager:
             timer_logs = data.get("timer_history_logs", [])
             cur.execute("DELETE FROM timer_history_logs")
             for t in reversed(timer_logs):
+                t_safe = float(t.get("safe_hours", 4.0))
+                t_algs = t.get("allergen_tags", [])
+                t_cofs = t.get("cofactor_tags", [])
+                calc_alg_buf, calc_cof_buf, calc_eff = self._compute_timer_buffers(t_safe, t_algs, t_cofs)
                 cur.execute("""
                 INSERT INTO timer_history_logs
-                (meal_time, safe_hours, allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
+                 allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     t.get("meal_time", ""),
-                    float(t.get("safe_hours", 4.0)),
-                    json.dumps(t.get("allergen_tags", []), ensure_ascii=False),
+                    t_safe,
+                    float(t["allergen_buffer_hours"]) if t.get("allergen_buffer_hours") is not None else calc_alg_buf,
+                    float(t["cofactor_buffer_hours"]) if t.get("cofactor_buffer_hours") is not None else calc_cof_buf,
+                    json.dumps(t_cofs, ensure_ascii=False),
+                    float(t["effective_safe_hours"]) if t.get("effective_safe_hours") is not None else calc_eff,
+                    json.dumps(t_algs, ensure_ascii=False),
                     t.get("meal_type", "식사"),
                     t.get("meal_desc", ""),
                     t.get("zone_recorded", ""),

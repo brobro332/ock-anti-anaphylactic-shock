@@ -264,9 +264,65 @@ class TestAnaphylaxisHarness(unittest.TestCase):
             self.assertTrue(row.startswith("|") and row.endswith("|"), f"깨진 표 행 감지: {row}")
 
         joined = "\n".join(row_lines)
-        self.assertIn("- 기존 증상 지속 및 악화<br>- 점점 부어오름(부종) 및 따가움 동반", joined)
-        self.assertIn("- 1시간 경과 관찰", joined)
+        self.assertIn("**증상:**<br>- 기존 증상 지속 및 악화<br>- 점점 부어오름(부종) 및 따가움 동반", joined)
+        self.assertIn("**조치:**<br>- 에피니온 정 1알 복용<br>- 1시간 경과 관찰", joined)
         self.assertIn("**22:00**", joined)
+
+    def test_timer_db_buffers_and_legacy_migration(self):
+        """알레르겐·일일컨디션 가산 시간 DB 저장, 수정 재계산 및 기존 DB 무손실 자동 보정 검증"""
+        # 1. 컨디션 트래커 보조인자(감기) 저장 후 타이머 기록 -> 기본 4.0 + 알레르겐 1.0 + 컨디션 0.5 = 5.5
+        self.storage.save_condition_status(MultiConditionStatus(cold_flu_active=True, nsaids_taken=True))
+        hist_id = self.storage.log_timer_history("19:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="치킨버거")
+        logs = self.storage.get_timer_history()
+        self.assertEqual(logs[0]["safe_hours"], 4.0)
+        self.assertEqual(logs[0]["allergen_buffer_hours"], 1.0)
+        self.assertEqual(logs[0]["cofactor_buffer_hours"], 0.5)
+        self.assertEqual(logs[0]["effective_safe_hours"], 5.5)
+        self.assertEqual(logs[0]["cofactor_tags"], ["감기", "NSAIDs"])
+
+        # 2. 이력 수정 시 알레르겐·보조인자 해제 -> 4.0으로 자동 재계산
+        self.storage.update_timer_history(hist_id, allergen_tags=[], cofactor_tags=[])
+        updated_logs = self.storage.get_timer_history()
+        self.assertEqual(updated_logs[0]["allergen_buffer_hours"], 0.0)
+        self.assertEqual(updated_logs[0]["cofactor_buffer_hours"], 0.0)
+        self.assertEqual(updated_logs[0]["effective_safe_hours"], 4.0)
+
+        # 3. 기존 서버 DB(구 스키마) 시뮬레이션 -> StorageManager 초기화 시 기존 행 자동 보정
+        import sqlite3
+        legacy_db = "data/test_legacy_sentinel.db"
+        if os.path.exists(legacy_db):
+            os.remove(legacy_db)
+        try:
+            conn = sqlite3.connect(legacy_db)
+            conn.execute("""
+            CREATE TABLE timer_history_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_time TEXT NOT NULL,
+                safe_hours REAL DEFAULT 4.0,
+                allergen_tags TEXT,
+                meal_type TEXT DEFAULT '식사',
+                meal_desc TEXT DEFAULT '',
+                zone_recorded TEXT,
+                message TEXT,
+                recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            """)
+            conn.execute(
+                "INSERT INTO timer_history_logs (meal_time, safe_hours, allergen_tags, meal_type, meal_desc) VALUES (?, ?, ?, ?, ?)",
+                ("18:30", 4.0, '["밀가루"]', "저녁", "햄버거")
+            )
+            conn.commit()
+            conn.close()
+
+            migrated = StorageManager(db_path=legacy_db, backup_dir=self.test_backup)
+            m_logs = migrated.get_timer_history()
+            self.assertEqual(len(m_logs), 1)
+            self.assertEqual(m_logs[0]["safe_hours"], 4.0)
+            self.assertEqual(m_logs[0]["allergen_buffer_hours"], 1.0)
+            self.assertEqual(m_logs[0]["effective_safe_hours"], 5.0)
+        finally:
+            if os.path.exists(legacy_db):
+                os.remove(legacy_db)
 
 
 if __name__ == "__main__":

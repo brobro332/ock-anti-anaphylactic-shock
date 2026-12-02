@@ -324,13 +324,15 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             meal_time = req.get("meal_time", "20:00")
             safe_hours = float(req.get("safe_hours", 4.0))
             allergen_tags = req.get("allergen_tags", [])
+            cofactor_tags = req.get("cofactor_tags", None)
             meal_type = req.get("meal_type", "식사")
             meal_desc = req.get("meal_desc", "")
             sync_history = bool(req.get("sync_history", False))
 
             self.storage.save_active_timer(
                 meal_time, safe_hours, allergen_tags,
-                meal_type=meal_type, meal_desc=meal_desc, is_active=True
+                meal_type=meal_type, meal_desc=meal_desc, is_active=True,
+                cofactor_tags=cofactor_tags
             )
             if sync_history:
                 active = self.storage.get_active_timer()
@@ -341,7 +343,8 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
                         meal_desc=meal_desc,
                         meal_time=meal_time,
                         safe_hours=safe_hours,
-                        allergen_tags=allergen_tags
+                        allergen_tags=allergen_tags,
+                        cofactor_tags=cofactor_tags
                     )
             self._send_json_response({"status": "success"})
         except Exception as e:
@@ -361,6 +364,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             meal_time = req.get("meal_time", "")
             safe_hours = float(req.get("safe_hours", 4.0))
             allergen_tags = req.get("allergen_tags", [])
+            cofactor_tags = req.get("cofactor_tags", None)
             meal_type = req.get("meal_type", "식사")
             meal_desc = req.get("meal_desc", "")
             zone = req.get("zone", "DANGER")
@@ -368,7 +372,8 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             new_id = self.storage.log_timer_history(
                 meal_time, safe_hours, allergen_tags,
                 meal_type=meal_type, meal_desc=meal_desc,
-                zone_recorded=zone, message=msg
+                zone_recorded=zone, message=msg,
+                cofactor_tags=cofactor_tags
             )
             self._send_json_response({"status": "logged", "id": new_id})
         except Exception as e:
@@ -384,7 +389,8 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
                 meal_desc=req.get("meal_desc"),
                 meal_time=req.get("meal_time"),
                 safe_hours=req.get("safe_hours"),
-                allergen_tags=req.get("allergen_tags")
+                allergen_tags=req.get("allergen_tags"),
+                cofactor_tags=req.get("cofactor_tags")
             )
             if success:
                 self._send_json_response({"status": "updated", "id": history_id})
