@@ -1,7 +1,8 @@
 import sys
 import os
 import argparse
-from datetime import datetime
+import getpass
+from datetime import datetime, timedelta
 
 # Windows 콘솔 UnicodeEncodeError 방지 (utf-8 강제)
 if sys.stdout.encoding != 'utf-8':
@@ -16,6 +17,7 @@ from .storage import StorageManager
 from .analyzer import CausalAnalyzer
 from .reporter import MedicalReporter
 from .safety_timer import SafetyTimerCalculator, SafetyZone
+from .auth import AuthManager
 
 
 def main():
@@ -49,6 +51,12 @@ def main():
 
     # Status
     subparsers.add_parser("status", help="Show system status, profile, and episode list")
+
+    # Reset Password (interactive by default so password is not saved to shell history)
+    rp_p = subparsers.add_parser("reset-password", help="Reset password for an account (or create admin if --create-admin)")
+    rp_p.add_argument("--username", required=True, help="Account username (e.g. brobro332)")
+    rp_p.add_argument("--password", help="New password (omit to enter interactively)")
+    rp_p.add_argument("--create-admin", action="store_true", help="Create admin account if it does not exist")
 
     args = parser.parse_args()
     if not args.command:
@@ -169,6 +177,30 @@ def main():
         print(f" - Anaphylaxis: {cond.anaphylaxis_status.name}")
         print(f" - Asthma: {cond.asthma_status.name}")
         print(f" - Cold/Flu: {cond.cold_flu_active} | Menstruation: {cond.menstruation_active} | Fatigue: {cond.fatigue_level}/5")
+
+    elif args.command == "reset-password":
+        auth = AuthManager()
+        pw = args.password
+        if not pw:
+            pw = getpass.getpass(f"[{args.username}] 새 비밀번호 입력: ")
+            pw2 = getpass.getpass(f"[{args.username}] 새 비밀번호 확인: ")
+            if pw != pw2:
+                print("Error: 입력한 두 비밀번호가 일치하지 않습니다.")
+                sys.exit(1)
+        try:
+            if args.create_admin:
+                res = auth.create_or_reset_admin_cli(args.username, pw)
+                print(f"[OK] 관리자 계정 처리 완료 ({res['action']}): {res['username']} (기존 세션 모두 만료됨)")
+            else:
+                ok = auth.reset_password_by_username_cli(args.username, pw)
+                if ok:
+                    print(f"[OK] '{args.username}' 비밀번호가 재설정되고 기존 세션이 모두 만료되었습니다.")
+                else:
+                    print(f"Error: '{args.username}' 계정을 찾을 수 없습니다. 새로 생성하려면 --create-admin 옵션을 사용하세요.")
+                    sys.exit(1)
+        except Exception as e:
+            print(f"Error: {e}")
+            sys.exit(1)
 
 
 if __name__ == "__main__":

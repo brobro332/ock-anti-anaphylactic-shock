@@ -17,6 +17,7 @@ from src.harness.analyzer import CausalAnalyzer
 from src.harness.reporter import MedicalReporter
 from src.harness.gemini_converter import ClinicalMemoConverter
 from src.harness.models import MultiConditionStatus, AnaphylaxisStatus, AsthmaStatus
+from src.harness.auth import AuthManager, can_access_mode
 
 
 class TestAnaphylaxisHarness(unittest.TestCase):
@@ -468,6 +469,81 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         v_bad = StorageManager.verify_backup_json(tampered)
         self.assertFalse(v_bad["is_valid"])
         self.assertFalse(v_bad["checksum_matched"])
+
+    def test_auth_rolling_session_approval_rbac_and_revocation(self):
+        """세션 롤링(7일/최대30일), 회원가입 승인, 권한(RBAC), 브루트포스 차단 및 악성 세션 종료 검증"""
+        auth = AuthManager(db_path=self.test_db)
+
+        # 1. 어드민 생성
+        auth.create_or_reset_admin_cli("brobro332", "brobro332")
+
+        # 2. 회원가입 신청 -> 기본 patient, PENDING (승인 전 로그인 차단)
+        reg = auth.register_user("newpatient", "pass1234", "신규환자")
+        self.assertTrue(reg["ok"])
+        self.assertEqual(reg["role"], "patient")
+        self.assertEqual(reg["status"], "PENDING")
+
+        u, tok, err, code = auth.authenticate_and_create_session("newpatient", "pass1234", ip_address="1.2.3.4")
+        self.assertIsNone(tok)
+        self.assertEqual(code, 403)
+
+        # 3. 어드민 승인 후 로그인 성공 & 롤링 세션(7일 / 최대 30일) 검증
+        self.assertTrue(auth.approve_user(reg["user_id"], role="patient")["ok"])
+        t0 = datetime(2026, 12, 1, 10, 0, 0)
+        u, tok, err, code = auth.authenticate_and_create_session("newpatient", "pass1234", ip_address="1.2.3.4", now=t0)
+        self.assertEqual(code, 200)
+        self.assertIsNotNone(tok)
+        self.assertEqual(u["allowed_modes"], ["patient", "caregiver"])
+
+        # 5일 후 활동 -> 롤링으로 만료가 t0+12일로 연장됨
+        t5 = t0 + timedelta(days=5)
+        v5 = auth.validate_session(tok, now=t5)
+        self.assertIsNotNone(v5)
+        self.assertEqual(datetime.fromisoformat(v5["expires_at"]), t0 + timedelta(days=12))
+
+        # 28일 후 활동 -> 7일 더하면 35일이지만 절대 상한(30일)으로 캡핑됨
+        for d in (11, 17, 23):
+            self.assertIsNotNone(auth.validate_session(tok, now=t0 + timedelta(days=d)))
+        v28 = auth.validate_session(tok, now=t0 + timedelta(days=28))
+        self.assertIsNotNone(v28)
+        self.assertEqual(datetime.fromisoformat(v28["expires_at"]), t0 + timedelta(days=30))
+
+        # 31일 후 -> 절대 상한 초과로 만료됨
+        self.assertIsNone(auth.validate_session(tok, now=t0 + timedelta(days=31)))
+
+        # 4. RBAC 권한 경계 검증
+        self.assertTrue(can_access_mode("patient", "patient"))
+        self.assertTrue(can_access_mode("patient", "caregiver"))
+        self.assertFalse(can_access_mode("patient", "developer"))
+        self.assertFalse(can_access_mode("caregiver", "patient"))
+        self.assertTrue(can_access_mode("caregiver", "caregiver"))
+        self.assertFalse(can_access_mode("caregiver", "developer"))
+        self.assertTrue(can_access_mode("admin", "developer"))
+
+        # 5. 악성 유저 세션 강제 종료 + 정지 검증
+        _, tok2, _, _ = auth.authenticate_and_create_session("newpatient", "pass1234", ip_address="9.9.9.9")
+        self.assertIsNotNone(auth.validate_session(tok2))
+        kick = auth.revoke_all_user_sessions(reg["user_id"], suspend_user=True)
+        self.assertTrue(kick["ok"])
+        self.assertIsNone(auth.validate_session(tok2))
+
+        # 6. 어드민 본인 포함 비밀번호 초기화 -> 기존 세션 무효화 및 새 비밀번호 로그인 검증
+        _, adm_tok, _, _ = auth.authenticate_and_create_session("brobro332", "brobro332", ip_address="127.0.0.1")
+        self.assertIsNotNone(adm_tok)
+        adm_id = auth.validate_session(adm_tok)["id"]
+        rst = auth.admin_reset_password(adm_id, new_password="newadminpw")
+        self.assertTrue(rst["ok"])
+        self.assertIsNone(auth.validate_session(adm_tok))
+        _, adm_tok2, _, c2 = auth.authenticate_and_create_session("brobro332", "newadminpw", ip_address="127.0.0.1")
+        self.assertEqual(c2, 200)
+        self.assertIsNotNone(adm_tok2)
+
+        # 7. 브루트포스 5회 실패 시 429 차단 검증
+        for _ in range(5):
+            _, _, _, c = auth.authenticate_and_create_session("brobro332", "wrongpw", ip_address="5.5.5.5")
+            self.assertEqual(c, 401)
+        _, _, _, c_locked = auth.authenticate_and_create_session("brobro332", "newadminpw", ip_address="5.5.5.5")
+        self.assertEqual(c_locked, 429)
 
 
 if __name__ == "__main__":

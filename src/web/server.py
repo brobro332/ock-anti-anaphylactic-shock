@@ -1,46 +1,24 @@
 """
 Lightweight Web Server for Anaphylaxis Sentinel
 Zero external dependencies! (Standard library only)
-Endpoints:
-- GET  /                                  -> Dashboard HTML
-- GET  /api/episodes                      -> List all episodes
-- GET  /api/episode/raw                   -> Raw markdown for an episode
-- GET  /api/report                        -> Doctor's per-episode clinical summary report
-- GET  /api/report/summary                -> Doctor's longitudinal trend summary report (all episodes + tracker + meals)
-- POST /api/rehydrate                     -> Re-sync hist directory into DB
-- GET  /api/status                        -> Latest condition tracker status
-- GET  /api/status/history                -> Condition tracker history logs
-- POST /api/status                        -> Save condition tracker status
-- POST /api/status/delete                 -> Delete a condition tracker log entry
-- GET  /api/timer/active                  -> Get active timer (survives page refresh)
-- POST /api/timer/active                  -> Save/update active timer state
-- POST /api/timer/reset                   -> Reset screen timer (without modifying DB records)
-- GET  /api/timer/history                 -> Get meal/timer execution history
-- POST /api/timer/history                 -> Log a meal/timer execution
-- POST /api/timer/history/update          -> Update meal/timer fields on existing history record
-- POST /api/timer/history/delete          -> Delete a timer history record
-- GET  /api/meals/analytics               -> Meal & allergen exposure analytics
-- POST /api/convert-memo                  -> Convert natural language diary memo into hist markdown
-- POST /api/convert-template              -> Convert lightweight structured template form into hist markdown
-- POST /api/save-episode                  -> Save generated markdown to hist/YYYYMMDD.md and ingest to DB
-- GET  /api/system/verify                 -> Run DB integrity, hist sync, and WAO clinical validation
-- GET  /api/system/backups                -> List backup snapshot files
-- POST /api/system/backup                 -> Create a new SQLite snapshot
-- GET  /api/system/backup/export          -> Export full checksum-verified JSON backup
-- GET  /api/system/backup/download        -> Download SQLite snapshot or live DB
-- POST /api/system/backup/verify-json     -> Verify uploaded JSON backup checksum and schema
-- POST /api/system/backup/restore-json    -> Restore data from verified JSON backup
-- POST /api/system/backup/restore-snapshot -> Restore SQLite DB from snapshot file
+Includes:
+- Session-based Authentication (HttpOnly SameSite=Lax cookie, 7-day rolling / 30-day max)
+- Server-side RBAC enforcement (patient / caregiver / admin)
+- CSRF protection (X-Requested-With / Origin check on POST)
+- Static asset serving (/static/*) with path traversal protection
+- Admin User Approval, Password Reset, and Active Session Revocation APIs
 """
 
 import http.server
+import http.cookies
 import socketserver
 import os
 import sys
 import json
+import mimetypes
 import urllib.parse
 from datetime import datetime
-from typing import Dict, Any
+from typing import Dict, Any, Optional, List
 
 # Windows 콘솔 인코딩 대응
 if sys.stdout.encoding != 'utf-8':
@@ -50,117 +28,332 @@ if sys.stdout.encoding != 'utf-8':
     except Exception:
         pass
 
+from src.harness.gemini_converter import load_env_file, ClinicalMemoConverter
+load_env_file()
+
 from src.harness.storage import StorageManager
+from src.harness.auth import AuthManager, SESSION_COOKIE_NAME, can_access_mode
 from src.harness.models import MultiConditionStatus, AnaphylaxisStatus, AsthmaStatus
 from src.harness.reporter import MedicalReporter
 from src.harness.parser import HistParser
-from src.harness.gemini_converter import ClinicalMemoConverter
 
 
 PORT = int(os.environ.get("PORT", 3003))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.realpath(os.path.join(BASE_DIR, "static"))
 PROJECT_ROOT = os.path.abspath(os.path.join(BASE_DIR, "..", ".."))
 HIST_DIR = os.path.join(PROJECT_ROOT, "hist")
+DB_PATH = os.path.join(PROJECT_ROOT, "data", "sentinel.db")
+BACKUP_DIR = os.path.join(PROJECT_ROOT, "backups")
 
 # 서버 빠른 재시작 시 포트 바인딩 에러 방지
 socketserver.TCPServer.allow_reuse_address = True
 
+# MIME 타입 보강
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/svg+xml", ".svg")
+
 
 class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
-    storage = StorageManager(
-        db_path=os.path.join(PROJECT_ROOT, "data", "sentinel.db"),
-        backup_dir=os.path.join(PROJECT_ROOT, "backups")
-    )
+    storage = StorageManager(db_path=DB_PATH, backup_dir=BACKUP_DIR)
+    auth = AuthManager(db_path=DB_PATH)
+    auth.seed_initial_admin_from_env()
+
+    def _get_client_ip(self) -> str:
+        xff = self.headers.get("X-Forwarded-For", "").strip()
+        if xff:
+            return xff.split(",")[0].strip()
+        return self.client_address[0] if self.client_address else "unknown"
+
+    def _get_session_token_from_cookie(self) -> Optional[str]:
+        cookie_hdr = self.headers.get("Cookie", "")
+        if not cookie_hdr:
+            return None
+        c = http.cookies.SimpleCookie()
+        try:
+            c.load(cookie_hdr)
+        except Exception:
+            return None
+        if SESSION_COOKIE_NAME in c:
+            return c[SESSION_COOKIE_NAME].value
+        return None
+
+    def _build_session_cookie_header(self, token: str, max_age: int) -> str:
+        parts = [
+            f"{SESSION_COOKIE_NAME}={token}",
+            "Path=/",
+            f"Max-Age={max_age}",
+            "HttpOnly",
+            "SameSite=Lax",
+        ]
+        # 리버스 프록시(HTTPS) 환경일 때 Secure 플래그 자동 부여
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _build_clear_cookie_header(self) -> str:
+        return f"{SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+
+    def _check_csrf(self) -> bool:
+        """Basic CSRF protection for state-changing POST endpoints."""
+        if self.headers.get("X-Requested-With") == "SentinelApp":
+            return True
+        origin = self.headers.get("Origin", "")
+        host = self.headers.get("Host", "")
+        if origin and host:
+            parsed = urllib.parse.urlparse(origin)
+            if parsed.netloc == host:
+                return True
+        # Non-browser automated API clients (e.g. unittest/curl without Origin) with JSON content type
+        if not origin and "application/json" in self.headers.get("Content-Type", ""):
+            return True
+        return False
+
+    def _authenticate(self, required_mode: Optional[str] = None, require_admin: bool = False) -> Optional[Dict[str, Any]]:
+        """
+        Validates session cookie and checks RBAC.
+        Returns session user dict on success; otherwise writes 401/403 JSON response and returns None.
+        """
+        raw_token = self._get_session_token_from_cookie()
+        session_user = self.auth.validate_session(raw_token) if raw_token else None
+        if not session_user:
+            self._send_json_response(
+                {"error": "로그인이 필요합니다.", "code": "UNAUTHORIZED"},
+                status=401,
+                extra_headers={"Set-Cookie": self._build_clear_cookie_header()} if raw_token else None
+            )
+            return None
+
+        if require_admin and session_user["role"] != "admin":
+            self._send_json_response(
+                {"error": "관리자(개발자) 권한이 필요합니다.", "code": "FORBIDDEN"},
+                status=403
+            )
+            return None
+
+        if required_mode and not can_access_mode(session_user["role"], required_mode):
+            self._send_json_response(
+                {"error": "해당 메뉴/기능에 대한 접근 권한이 없습니다.", "code": "FORBIDDEN"},
+                status=403
+            )
+            return None
+
+        # 롤링 쿠키 자동 갱신 헤더 보관
+        self._pending_cookie_header = self._build_session_cookie_header(
+            raw_token, session_user["cookie_max_age"]
+        )
+        return session_user
+
+    def _apply_common_headers(self, is_api: bool = False, extra_headers: Optional[Dict[str, str]] = None):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        if is_api:
+            self.send_header("Cache-Control", "no-store")
+        pending_cookie = getattr(self, "_pending_cookie_header", None)
+        if pending_cookie and (not extra_headers or "Set-Cookie" not in extra_headers):
+            self.send_header("Set-Cookie", pending_cookie)
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
 
     def do_HEAD(self):
+        self._pending_cookie_header = None
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self._apply_common_headers()
         self.end_headers()
 
     def do_GET(self):
+        self._pending_cookie_header = None
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
 
+        # 1. 공개 정적 리소스
         if path == "/" or path == "/index.html":
             self._serve_file(os.path.join(BASE_DIR, "index.html"), "text/html; charset=utf-8")
-        elif path == "/api/report":
+            return
+        if path.startswith("/static/"):
+            rel = path[len("/static/"):]
+            full_path = os.path.realpath(os.path.join(STATIC_DIR, rel))
+            if not full_path.startswith(STATIC_DIR + os.sep) and full_path != STATIC_DIR:
+                self.send_error(403, "Forbidden")
+                return
+            ctype, _ = mimetypes.guess_type(full_path)
+            if ctype and (ctype.startswith("text/") or ctype == "application/javascript"):
+                ctype = f"{ctype}; charset=utf-8"
+            self._serve_file(full_path, ctype or "application/octet-stream")
+            return
+
+        # 2. 인증 상태 조회 (비로그인도 200 응답으로 authenticated=false 반환)
+        if path == "/api/auth/me":
+            self._handle_get_auth_me()
+            return
+
+        # 3. 보호자/환자/어드민 공용 (caregiver mode)
+        if path == "/api/report":
+            if not self._authenticate(required_mode="caregiver"): return
             ep_id = query.get("episode_id", [None])[0]
             self._handle_get_report(ep_id)
         elif path == "/api/report/summary":
+            if not self._authenticate(required_mode="caregiver"): return
             self._handle_get_summary_report()
         elif path == "/api/episode/raw":
+            if not self._authenticate(required_mode="caregiver"): return
             ep_id = query.get("episode_id", [None])[0]
             self._handle_get_episode_raw(ep_id)
         elif path == "/api/episodes":
+            if not self._authenticate(required_mode="caregiver"): return
             self._handle_get_episodes()
+
+        # 4. 환자/어드민 전용 (patient mode)
         elif path == "/api/status":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_get_status()
         elif path == "/api/status/history":
+            if not self._authenticate(required_mode="patient"): return
             limit = int(query.get("limit", [50])[0])
             self._handle_get_status_history(limit)
         elif path == "/api/timer/active":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_get_active_timer()
         elif path == "/api/timer/history":
+            if not self._authenticate(required_mode="patient"): return
             limit = int(query.get("limit", [100])[0])
             self._handle_get_timer_history(limit)
         elif path == "/api/meals/analytics":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_get_meal_analytics()
+
+        # 5. 개발자/어드민 전용 (developer mode / admin only)
         elif path == "/api/system/verify":
+            if not self._authenticate(require_admin=True): return
             self._handle_get_system_verify()
         elif path == "/api/system/backups":
+            if not self._authenticate(require_admin=True): return
             self._handle_get_system_backups()
         elif path == "/api/system/backup/export":
+            if not self._authenticate(require_admin=True): return
             self._handle_get_export_backup_json()
         elif path == "/api/system/backup/download":
+            if not self._authenticate(require_admin=True): return
             fname = query.get("file", [None])[0]
             self._handle_get_download_backup(fname)
-        elif path.startswith("/docs/"):
-            rel_path = path.lstrip("/")
-            full_path = os.path.join(PROJECT_ROOT, rel_path)
-            self._serve_file(full_path, "text/plain; charset=utf-8")
+        elif path == "/api/admin/users":
+            if not self._authenticate(require_admin=True): return
+            self._send_json_response({"users": self.auth.list_users()})
+        elif path == "/api/admin/sessions":
+            user = self._authenticate(require_admin=True)
+            if not user: return
+            self._send_json_response({"sessions": self.auth.list_active_sessions(current_session_id=user["session_id"])})
         else:
             self.send_error(404, "File Not Found")
 
     def do_POST(self):
+        self._pending_cookie_header = None
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if not self._check_csrf():
+            self._send_json_response({"error": "잘못된 요청 출처(CSRF 검증 실패)입니다."}, status=403)
+            return
+
+        # 1. 공개 인증 API
+        if path == "/api/auth/login":
+            self._handle_post_login()
+            return
+        elif path == "/api/auth/register":
+            self._handle_post_register()
+            return
+        elif path == "/api/auth/logout":
+            self._handle_post_logout()
+            return
+        elif path == "/api/auth/change-password":
+            user = self._authenticate()
+            if not user: return
+            self._handle_post_change_password(user)
+            return
+
+        # 2. 환자/어드민 전용 (patient mode)
         if path == "/api/status":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_status()
         elif path == "/api/status/delete":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_delete_status()
-        elif path == "/api/rehydrate":
-            self._handle_post_rehydrate()
         elif path == "/api/timer/active":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_active_timer()
         elif path == "/api/timer/reset":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_reset_timer()
         elif path == "/api/timer/history":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_timer_history()
         elif path == "/api/timer/history/update":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_update_timer_history()
         elif path == "/api/timer/history/delete":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_delete_timer_history()
         elif path == "/api/convert-memo":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_convert_memo()
         elif path == "/api/convert-template":
+            if not self._authenticate(required_mode="patient"): return
             self._handle_post_convert_template()
+
+        # 3. 보호자/환자/어드민 (caregiver mode)
+        elif path == "/api/rehydrate":
+            if not self._authenticate(required_mode="caregiver"): return
+            self._handle_post_rehydrate()
         elif path == "/api/save-episode":
+            if not self._authenticate(required_mode="caregiver"): return
             self._handle_post_save_episode()
+
+        # 4. 개발자/어드민 전용 (admin only)
         elif path == "/api/system/backup":
+            if not self._authenticate(require_admin=True): return
             self._handle_post_create_backup()
         elif path == "/api/system/backup/verify-json":
+            if not self._authenticate(require_admin=True): return
             self._handle_post_verify_backup_json()
         elif path == "/api/system/backup/restore-json":
+            if not self._authenticate(require_admin=True): return
             self._handle_post_restore_backup_json()
         elif path == "/api/system/backup/restore-snapshot":
+            if not self._authenticate(require_admin=True): return
             self._handle_post_restore_snapshot()
+        elif path == "/api/admin/users/approve":
+            if not self._authenticate(require_admin=True): return
+            self._handle_post_admin_approve_user()
+        elif path == "/api/admin/users/reject":
+            if not self._authenticate(require_admin=True): return
+            self._handle_post_admin_reject_user()
+        elif path == "/api/admin/users/role":
+            if not self._authenticate(require_admin=True): return
+            self._handle_post_admin_update_role()
+        elif path == "/api/admin/users/status":
+            user = self._authenticate(require_admin=True)
+            if not user: return
+            self._handle_post_admin_update_status(user)
+        elif path == "/api/admin/users/reset-password":
+            if not self._authenticate(require_admin=True): return
+            self._handle_post_admin_reset_password()
+        elif path == "/api/admin/sessions/revoke":
+            if not self._authenticate(require_admin=True): return
+            self._handle_post_admin_revoke_session()
+        elif path == "/api/admin/sessions/revoke-user":
+            user = self._authenticate(require_admin=True)
+            if not user: return
+            self._handle_post_admin_revoke_user_sessions(user)
         else:
             self.send_error(404, "Endpoint Not Found")
 
     def _serve_file(self, filepath: str, content_type: str, download_name: str = None):
-        if os.path.exists(filepath):
+        if os.path.exists(filepath) and os.path.isfile(filepath):
             with open(filepath, "rb") as f:
                 content = f.read()
             self.send_response(200)
@@ -168,6 +361,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(content)))
             if download_name:
                 self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+            self._apply_common_headers()
             self.end_headers()
             self.wfile.write(content)
         else:
@@ -175,14 +369,17 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _read_json_body(self) -> Dict:
         content_length = int(self.headers.get('Content-Length', 0))
+        if content_length == 0:
+            return {}
         post_data = self.rfile.read(content_length)
         return json.loads(post_data.decode("utf-8-sig"))
 
-    def _send_json_response(self, data: Any, status: int = 200):
+    def _send_json_response(self, data: Any, status: int = 200, extra_headers: Optional[Dict[str, str]] = None):
         content = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
+        self._apply_common_headers(is_api=True, extra_headers=extra_headers)
         self.end_headers()
         self.wfile.write(content)
 
@@ -191,8 +388,160 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
+        self._apply_common_headers(is_api=True)
         self.end_headers()
         self.wfile.write(content)
+
+    # ------------------ 인증 핸들러 ------------------
+    def _handle_get_auth_me(self):
+        raw_token = self._get_session_token_from_cookie()
+        session_user = self.auth.validate_session(raw_token) if raw_token else None
+        if not session_user:
+            self._send_json_response(
+                {"authenticated": False},
+                extra_headers={"Set-Cookie": self._build_clear_cookie_header()} if raw_token else None
+            )
+            return
+        cookie_hdr = self._build_session_cookie_header(raw_token, session_user["cookie_max_age"])
+        self._send_json_response(
+            {
+                "authenticated": True,
+                "user": {
+                    "id": session_user["id"],
+                    "username": session_user["username"],
+                    "display_name": session_user["display_name"],
+                    "role": session_user["role"],
+                    "allowed_modes": session_user["allowed_modes"],
+                    "expires_at": session_user["expires_at"],
+                    "absolute_expires_at": session_user["absolute_expires_at"]
+                }
+            },
+            extra_headers={"Set-Cookie": cookie_hdr}
+        )
+
+    def _handle_post_login(self):
+        try:
+            req = self._read_json_body()
+            username = req.get("username", "")
+            password = req.get("password", "")
+            user_dict, raw_token, err, status = self.auth.authenticate_and_create_session(
+                username=username,
+                password=password,
+                ip_address=self._get_client_ip(),
+                user_agent=self.headers.get("User-Agent", "")
+            )
+            if err:
+                self._send_json_response({"error": err}, status=status)
+                return
+
+            cookie_hdr = self._build_session_cookie_header(raw_token, 7 * 24 * 3600)
+            self._send_json_response(
+                {"status": "ok", "user": user_dict},
+                status=200,
+                extra_headers={"Set-Cookie": cookie_hdr}
+            )
+        except Exception as e:
+            self._send_json_response({"error": str(e)}, status=400)
+
+    def _handle_post_register(self):
+        try:
+            req = self._read_json_body()
+            res = self.auth.register_user(
+                username=req.get("username", ""),
+                password=req.get("password", ""),
+                display_name=req.get("display_name", "")
+            )
+            status = 201 if res.get("ok") else 400
+            self._send_json_response(res, status=status)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_logout(self):
+        raw_token = self._get_session_token_from_cookie()
+        if raw_token:
+            self.auth.logout_session(raw_token)
+        self._send_json_response(
+            {"status": "logged_out"},
+            extra_headers={"Set-Cookie": self._build_clear_cookie_header()}
+        )
+
+    def _handle_post_change_password(self, user: Dict[str, Any]):
+        try:
+            req = self._read_json_body()
+            res = self.auth.change_own_password(
+                user_id=user["id"],
+                current_password=req.get("current_password", ""),
+                new_password=req.get("new_password", ""),
+                keep_session_id=user["session_id"]
+            )
+            status = 200 if res.get("ok") else 400
+            self._send_json_response(res, status=status)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    # ------------------ 어드민 계정/세션 관리 핸들러 ------------------
+    def _handle_post_admin_approve_user(self):
+        try:
+            req = self._read_json_body()
+            res = self.auth.approve_user(int(req.get("user_id", 0)), role=req.get("role", "patient"))
+            self._send_json_response(res, status=200 if res.get("ok") else 400)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_admin_reject_user(self):
+        try:
+            req = self._read_json_body()
+            res = self.auth.reject_user(int(req.get("user_id", 0)))
+            self._send_json_response(res, status=200 if res.get("ok") else 400)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_admin_update_role(self):
+        try:
+            req = self._read_json_body()
+            res = self.auth.update_user_role(int(req.get("user_id", 0)), req.get("role", "patient"))
+            self._send_json_response(res, status=200 if res.get("ok") else 400)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_admin_update_status(self, actor: Dict[str, Any]):
+        try:
+            req = self._read_json_body()
+            res = self.auth.update_user_status(int(req.get("user_id", 0)), req.get("status", "APPROVED"), actor["id"])
+            self._send_json_response(res, status=200 if res.get("ok") else 400)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_admin_reset_password(self):
+        try:
+            req = self._read_json_body()
+            new_pw = req.get("new_password")
+            if new_pw is not None and str(new_pw).strip() == "":
+                new_pw = None
+            res = self.auth.admin_reset_password(int(req.get("user_id", 0)), new_password=new_pw)
+            self._send_json_response(res, status=200 if res.get("ok") else 400)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_admin_revoke_session(self):
+        try:
+            req = self._read_json_body()
+            ok = self.auth.revoke_session_by_id(int(req.get("session_id", 0)))
+            self._send_json_response({"ok": ok})
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
+
+    def _handle_post_admin_revoke_user_sessions(self, actor: Dict[str, Any]):
+        try:
+            req = self._read_json_body()
+            res = self.auth.revoke_all_user_sessions(
+                user_id=int(req.get("user_id", 0)),
+                suspend_user=bool(req.get("suspend_user", False)),
+                actor_user_id=actor["id"]
+            )
+            self._send_json_response(res, status=200 if res.get("ok") else 400)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
 
     # ------------------ 에피소드 및 리포트 핸들러 ------------------
     def _handle_get_episodes(self):
@@ -222,10 +571,8 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
                 found = [e for e in episodes if e.id == episode_id]
                 if found:
                     target_ep = found[0]
-
             profile = self.storage.get_patient_profile()
             resp = MedicalReporter.generate_markdown_report(target_ep, profile)
-
         self._send_text_response(resp)
 
     def _handle_get_summary_report(self):
@@ -364,19 +711,15 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
     def _handle_post_timer_history(self):
         try:
             req = self._read_json_body()
-            meal_time = req.get("meal_time", "")
-            safe_hours = float(req.get("safe_hours", 4.0))
-            allergen_tags = req.get("allergen_tags", [])
-            cofactor_tags = req.get("cofactor_tags", None)
-            meal_type = req.get("meal_type", "식사")
-            meal_desc = req.get("meal_desc", "")
-            zone = req.get("zone", "DANGER")
-            msg = req.get("message", "")
             new_id = self.storage.log_timer_history(
-                meal_time, safe_hours, allergen_tags,
-                meal_type=meal_type, meal_desc=meal_desc,
-                zone_recorded=zone, message=msg,
-                cofactor_tags=cofactor_tags
+                req.get("meal_time", ""),
+                float(req.get("safe_hours", 4.0)),
+                req.get("allergen_tags", []),
+                meal_type=req.get("meal_type", "식사"),
+                meal_desc=req.get("meal_desc", ""),
+                zone_recorded=req.get("zone", "DANGER"),
+                message=req.get("message", ""),
+                cofactor_tags=req.get("cofactor_tags", None)
             )
             self._send_json_response({"status": "logged", "id": new_id})
         except Exception as e:
@@ -412,18 +755,17 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json_response({"error": str(e)}, status=400)
 
     def _handle_get_meal_analytics(self):
-        analytics = self.storage.get_meal_analytics()
-        self._send_json_response(analytics)
+        self._send_json_response(self.storage.get_meal_analytics())
 
-    # ------------------ 자연어 메모 / 간편 템플릿 변환 및 저장 핸들러 ------------------
+    # ------------------ 자연어 메모 AI 변환 및 저장 핸들러 ------------------
     def _handle_post_convert_memo(self):
         try:
             req = self._read_json_body()
-            memo_text = req.get("memo_text", "")
-            incident_date = req.get("incident_date", "")
-            gemini_key = req.get("gemini_api_key", None)
-
-            res = ClinicalMemoConverter.convert(memo_text, incident_date, api_key=gemini_key)
+            res = ClinicalMemoConverter.convert(
+                req.get("memo_text", ""),
+                req.get("incident_date", ""),
+                api_key=req.get("gemini_api_key", None)
+            )
             self._send_json_response(res)
         except Exception as e:
             self._send_json_response({"error": str(e)}, status=500)
@@ -434,7 +776,6 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             template_data = req.get("template", req)
             use_ai = bool(req.get("use_ai", False))
             gemini_key = req.get("gemini_api_key", None)
-
             res = ClinicalMemoConverter.convert_from_template(
                 template_data, use_ai=use_ai, api_key=gemini_key
             )
@@ -446,23 +787,19 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             req = self._read_json_body()
             markdown_content = req.get("markdown", "")
-            date_key = req.get("date_key", "")  # e.g., "20261129"
-
+            date_key = req.get("date_key", "")
             if not date_key or len(date_key) != 8 or not date_key.isdigit():
                 date_key = datetime.now().strftime("%Y%m%d")
 
             target_filename = f"{date_key}.md"
             target_path = os.path.join(HIST_DIR, target_filename)
             os.makedirs(os.path.dirname(target_path), exist_ok=True)
-
             with open(target_path, "w", encoding="utf-8") as f:
                 f.write(markdown_content)
 
-            # 파싱 및 DB 즉시 적재
             profile, episode = HistParser.parse_content(markdown_content, filepath=target_path)
             self.storage.save_patient_profile(profile)
             self.storage.save_episode(episode)
-
             self._send_json_response({
                 "status": "success",
                 "saved_file": f"hist/{target_filename}",
@@ -473,12 +810,10 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
 
     # ------------------ 시스템 백업 및 무결성 검증 핸들러 ------------------
     def _handle_get_system_verify(self):
-        result = self.storage.verify_integrity(HIST_DIR)
-        self._send_json_response(result)
+        self._send_json_response(self.storage.verify_integrity(HIST_DIR))
 
     def _handle_get_system_backups(self):
-        backups = self.storage.list_backups()
-        self._send_json_response({"backups": backups})
+        self._send_json_response({"backups": self.storage.list_backups()})
 
     def _handle_post_create_backup(self):
         try:
@@ -501,6 +836,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
             self.send_header("Content-Length", str(len(content)))
+            self._apply_common_headers(is_api=True)
             self.end_headers()
             self.wfile.write(content)
         except Exception as e:
@@ -518,8 +854,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
     def _handle_post_verify_backup_json(self):
         try:
             req = self._read_json_body()
-            result = self.storage.verify_backup_json(req)
-            self._send_json_response(result)
+            self._send_json_response(self.storage.verify_backup_json(req))
         except Exception as e:
             self._send_json_response({"is_valid": False, "errors": [str(e)]}, status=400)
 
@@ -527,18 +862,15 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             req = self._read_json_body()
             result = self.storage.restore_from_backup_json(req, HIST_DIR)
-            status = 200 if result.get("status") == "restored" else 400
-            self._send_json_response(result, status=status)
+            self._send_json_response(result, status=200 if result.get("status") == "restored" else 400)
         except Exception as e:
             self._send_json_response({"status": "failed", "error": str(e)}, status=400)
 
     def _handle_post_restore_snapshot(self):
         try:
             req = self._read_json_body()
-            filename = req.get("filename", "")
-            result = self.storage.restore_from_snapshot_file(filename)
-            status = 200 if result.get("status") == "restored" else 400
-            self._send_json_response(result, status=status)
+            result = self.storage.restore_from_snapshot_file(req.get("filename", ""))
+            self._send_json_response(result, status=200 if result.get("status") == "restored" else 400)
         except Exception as e:
             self._send_json_response({"status": "failed", "error": str(e)}, status=400)
 
