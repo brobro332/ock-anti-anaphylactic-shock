@@ -1,12 +1,25 @@
 // Session Authentication, Signup, Password Change & RBAC Visibility
 
 var currentUser = null;
+let ownUsernameVerifiedFor = null;
+let regUsernameVerifiedFor = null;
 
 const ROLE_DISPLAY_NAMES = {
   patient: '환자',
   caregiver: '보호자',
   admin: '관리자'
 };
+
+function renderHeaderUserChip(user) {
+  const chip = document.getElementById('headerUserChip');
+  if (!chip || !user) return;
+  const name = (user.display_name || '').trim();
+  if (name && name !== user.username) {
+    chip.innerText = `${user.username} (${name})`;
+  } else {
+    chip.innerText = user.username;
+  }
+}
 
 function showAuthTab(mode) {
   document.getElementById('authTabLogin').classList.toggle('active', mode === 'login');
@@ -53,9 +66,7 @@ function applyUserRolePermissions(user) {
   btnCaregiver.style.display = allowed.includes('caregiver') ? 'inline-flex' : 'none';
   btnDeveloper.style.display = allowed.includes('developer') ? 'inline-flex' : 'none';
 
-  const roleLabel = ROLE_DISPLAY_NAMES[user.role] || user.role;
-  const chip = document.getElementById('headerUserChip');
-  if (chip) chip.innerText = `${user.username} (${roleLabel})`;
+  renderHeaderUserChip(user);
 
   const expEl = document.getElementById('sidebarSessionExpiry');
   if (expEl && user.expires_at) {
@@ -161,15 +172,148 @@ async function logoutUser() {
   showAuthOverlay('로그아웃되었습니다.');
 }
 
-function openChangePasswordModal() {
+function resetRegisterUsernameCheck() {
+  regUsernameVerifiedFor = null;
+  const msg = document.getElementById('regUsernameCheckMsg');
+  if (msg) { msg.style.display = 'none'; msg.innerText = ''; }
+}
+
+async function checkRegisterUsernameDup() {
+  const username = (document.getElementById('regUsername').value || '').trim();
+  const msg = document.getElementById('regUsernameCheckMsg');
+  if (!username) {
+    msg.style.display = 'block';
+    msg.style.color = 'var(--danger)';
+    msg.innerText = '확인할 아이디를 입력해 주세요.';
+    return;
+  }
+  try {
+    const res = await apiJson(`/api/auth/check-username?username=${encodeURIComponent(username)}`);
+    msg.style.display = 'block';
+    if (res.available) {
+      regUsernameVerifiedFor = username;
+      msg.style.color = 'var(--safe)';
+      msg.innerText = res.message || '사용 가능한 아이디입니다.';
+    } else {
+      regUsernameVerifiedFor = null;
+      msg.style.color = 'var(--danger)';
+      msg.innerText = res.message || '이미 사용 중인 아이디입니다.';
+    }
+  } catch (err) {
+    msg.style.display = 'block';
+    msg.style.color = 'var(--danger)';
+    msg.innerText = '중복 확인 오류: ' + err.message;
+  }
+}
+
+function openAccountModal(defaultTab) {
+  if (!currentUser) return;
+  document.getElementById('editOwnUsername').value = currentUser.username || '';
+  document.getElementById('editOwnDisplayName').value = currentUser.display_name || '';
+  ownUsernameVerifiedFor = currentUser.username;
+  const msg = document.getElementById('editOwnUsernameMsg');
+  if (msg) { msg.style.display = 'none'; msg.innerText = ''; }
+
   document.getElementById('chgCurrPw').value = '';
   document.getElementById('chgNewPw').value = '';
   document.getElementById('chgNewPw2').value = '';
-  document.getElementById('changePwModal').classList.add('open');
+
+  switchAccountTab(defaultTab || 'profile');
+  document.getElementById('accountModal').classList.add('open');
 }
 
-function closeChangePasswordModal() {
-  document.getElementById('changePwModal').classList.remove('open');
+function closeAccountModal() {
+  document.getElementById('accountModal').classList.remove('open');
+}
+
+function switchAccountTab(tab) {
+  document.getElementById('acctTabBtnProfile').classList.toggle('active', tab === 'profile');
+  document.getElementById('acctTabBtnPassword').classList.toggle('active', tab === 'password');
+  document.getElementById('acctPanelProfile').style.display = (tab === 'profile') ? 'block' : 'none';
+  document.getElementById('acctPanelPassword').style.display = (tab === 'password') ? 'block' : 'none';
+}
+
+function resetOwnUsernameCheck() {
+  const val = (document.getElementById('editOwnUsername').value || '').trim();
+  const msg = document.getElementById('editOwnUsernameMsg');
+  if (currentUser && val === currentUser.username) {
+    ownUsernameVerifiedFor = currentUser.username;
+    if (msg) { msg.style.display = 'none'; msg.innerText = ''; }
+  } else {
+    ownUsernameVerifiedFor = null;
+    if (msg) {
+      msg.style.display = 'block';
+      msg.style.color = 'var(--text-muted)';
+      msg.innerText = '아이디를 변경하려면 [중복 확인] 버튼을 눌러 주세요.';
+    }
+  }
+}
+
+async function checkOwnUsernameDup() {
+  const username = (document.getElementById('editOwnUsername').value || '').trim();
+  const msg = document.getElementById('editOwnUsernameMsg');
+  if (!username) {
+    msg.style.display = 'block';
+    msg.style.color = 'var(--danger)';
+    msg.innerText = '아이디를 입력해 주세요.';
+    return;
+  }
+  try {
+    const res = await apiJson(`/api/auth/check-username?username=${encodeURIComponent(username)}`);
+    msg.style.display = 'block';
+    if (res.available) {
+      ownUsernameVerifiedFor = username;
+      msg.style.color = 'var(--safe)';
+      msg.innerText = res.message || '사용 가능한 아이디입니다.';
+    } else if (res.reason === 'SAME_AS_CURRENT') {
+      ownUsernameVerifiedFor = currentUser ? currentUser.username : null;
+      msg.style.color = 'var(--text-muted)';
+      msg.innerText = res.message || '현재 사용 중인 아이디입니다.';
+    } else {
+      ownUsernameVerifiedFor = null;
+      msg.style.color = 'var(--danger)';
+      msg.innerText = res.message || '이미 사용 중인 아이디입니다.';
+    }
+  } catch (err) {
+    msg.style.display = 'block';
+    msg.style.color = 'var(--danger)';
+    msg.innerText = '중복 확인 오류: ' + err.message;
+  }
+}
+
+async function submitUpdateOwnProfile(e) {
+  if (e) e.preventDefault();
+  if (!currentUser) return;
+  const newUsername = (document.getElementById('editOwnUsername').value || '').trim();
+  const newDisplayName = (document.getElementById('editOwnDisplayName').value || '').trim();
+
+  const usernameChanged = (newUsername !== currentUser.username);
+  if (usernameChanged && ownUsernameVerifiedFor !== newUsername) {
+    alert('새 아이디의 [중복 확인]을 먼저 완료해 주세요.');
+    return;
+  }
+
+  try {
+    const res = await apiJson('/api/auth/update-profile', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: usernameChanged ? newUsername : null,
+        display_name: newDisplayName
+      })
+    });
+    if (res.user) {
+      currentUser.username = res.user.username;
+      currentUser.display_name = res.user.display_name;
+      renderHeaderUserChip(currentUser);
+      if (typeof loadAdminConsole === 'function' && (currentUser.allowed_modes || []).includes('developer')) {
+        loadAdminConsole();
+      }
+    }
+    closeAccountModal();
+    alert('계정 정보가 변경되었습니다.');
+  } catch (err) {
+    alert('계정 정보 변경 실패: ' + err.message);
+  }
 }
 
 async function submitChangeOwnPassword(e) {
@@ -186,7 +330,7 @@ async function submitChangeOwnPassword(e) {
       method: 'POST',
       body: JSON.stringify({ current_password: curr, new_password: npw })
     });
-    closeChangePasswordModal();
+    closeAccountModal();
     alert('비밀번호가 변경되었습니다. 다른 기기의 세션은 모두 자동 만료되었습니다.');
   } catch (err) {
     alert('비밀번호 변경 실패: ' + err.message);

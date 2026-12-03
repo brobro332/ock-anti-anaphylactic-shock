@@ -545,6 +545,28 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         _, _, _, c_locked = auth.authenticate_and_create_session("brobro332", "newadminpw", ip_address="5.5.5.5")
         self.assertEqual(c_locked, 429)
 
+        # 8. 아이디 중복 확인 및 아이디/표시 이름 변경 검증
+        chk_dup = auth.check_username_available("NEWPATIENT", current_user_id=adm_id)
+        self.assertFalse(chk_dup["available"])
+        self.assertEqual(chk_dup["reason"], "DUPLICATE")
+
+        chk_ok = auth.check_username_available("brobro_new", current_user_id=adm_id)
+        self.assertTrue(chk_ok["available"])
+
+        upd_dup = auth.update_own_profile(adm_id, new_username="newpatient", new_display_name="진형")
+        self.assertFalse(upd_dup["ok"])
+
+        upd_ok = auth.update_own_profile(adm_id, new_username="brobro_new", new_display_name="진형")
+        self.assertTrue(upd_ok["ok"])
+        self.assertEqual(upd_ok["user"]["username"], "brobro_new")
+        self.assertEqual(upd_ok["user"]["display_name"], "진형")
+
+        # 아이디 변경 후에도 기존 세션은 유지되며 새 아이디로 조회됨
+        v_after = auth.validate_session(adm_tok2)
+        self.assertIsNotNone(v_after)
+        self.assertEqual(v_after["username"], "brobro_new")
+        self.assertEqual(v_after["display_name"], "진형")
+
 
 if __name__ == "__main__":
     unittest.main()

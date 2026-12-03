@@ -175,8 +175,8 @@ function loadAdminSessions() {
             <td style="white-space:nowrap;">${escapeHtml(lastSeen)}</td>
             <td style="white-space:nowrap;">${escapeHtml(exp)} (최대 ${escapeHtml(absExp)})</td>
             <td style="white-space:nowrap;">
-              <button class="btn-sm-del" onclick="adminRevokeSession(${s.id}, ${s.is_current ? 'true' : 'false'})">세션 끊기</button>
-              ${!s.is_current ? `<button class="btn-sm-del" style="background:#991b1b; color:#fff; margin-left:4px;" onclick="adminRevokeAndSuspend(${s.user_id}, '${escapeHtml(s.username)}')">전체끊기+정지</button>` : ''}
+              <button class="btn-sm-edit" style="background:#e2e8f0; color:#334155;" onclick="adminRevokeSession(${s.id}, ${s.is_current ? 'true' : 'false'})">세션 끊기</button>
+              ${(!s.is_current && (!currentUser || s.user_id !== currentUser.id)) ? `<button class="btn-sm-del" style="background:#991b1b; color:#fff; margin-left:4px;" onclick="adminRevokeAndSuspend(${s.user_id}, '${escapeHtml(s.username)}')">전체끊기+정지</button>` : ''}
             </td>
           </tr>
         `;

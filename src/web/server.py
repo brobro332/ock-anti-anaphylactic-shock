@@ -187,9 +187,13 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             self._serve_file(full_path, ctype or "application/octet-stream")
             return
 
-        # 2. 인증 상태 조회 (비로그인도 200 응답으로 authenticated=false 반환)
+        # 2. 인증 상태 조회 및 아이디 중복 체크
         if path == "/api/auth/me":
             self._handle_get_auth_me()
+            return
+        if path == "/api/auth/check-username":
+            username = query.get("username", [""])[0]
+            self._handle_get_check_username(username)
             return
 
         # 3. 보호자/환자/어드민 공용 (caregiver mode)
@@ -274,6 +278,11 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             user = self._authenticate()
             if not user: return
             self._handle_post_change_password(user)
+            return
+        elif path == "/api/auth/update-profile":
+            user = self._authenticate()
+            if not user: return
+            self._handle_post_update_profile(user)
             return
 
         # 2. 환자/어드민 전용 (patient mode)
@@ -469,6 +478,26 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             {"status": "logged_out"},
             extra_headers={"Set-Cookie": self._build_clear_cookie_header()}
         )
+
+    def _handle_get_check_username(self, username: str):
+        raw_token = self._get_session_token_from_cookie()
+        session_user = self.auth.validate_session(raw_token, touch=False) if raw_token else None
+        curr_uid = session_user["id"] if session_user else None
+        res = self.auth.check_username_available(username, current_user_id=curr_uid)
+        self._send_json_response(res)
+
+    def _handle_post_update_profile(self, user: Dict[str, Any]):
+        try:
+            req = self._read_json_body()
+            res = self.auth.update_own_profile(
+                user_id=user["id"],
+                new_username=req.get("username"),
+                new_display_name=req.get("display_name")
+            )
+            status = 200 if res.get("ok") else 400
+            self._send_json_response(res, status=status)
+        except Exception as e:
+            self._send_json_response({"ok": False, "error": str(e)}, status=400)
 
     def _handle_post_change_password(self, user: Dict[str, Any]):
         try:

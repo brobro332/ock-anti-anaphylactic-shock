@@ -262,6 +262,9 @@ class AuthManager:
         try:
             with self._get_connection() as conn:
                 cur = conn.cursor()
+                cur.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (username,))
+                if cur.fetchone():
+                    return {"ok": False, "error": "이미 사용 중인 아이디입니다."}
                 cur.execute("""
                 INSERT INTO users (username, display_name, password_hash, role, status, created_at)
                 VALUES (?, ?, ?, 'patient', 'PENDING', ?)
@@ -438,6 +441,93 @@ class AuthManager:
                 cur.execute("UPDATE sessions SET is_revoked = 1 WHERE user_id = ?", (user_id,))
             conn.commit()
         return {"ok": True}
+
+    def check_username_available(self, username: str, current_user_id: Optional[int] = None) -> Dict[str, Any]:
+        """Checks username format and case-insensitive uniqueness."""
+        username = (username or "").strip()
+        if not re.match(r"^[a-zA-Z0-9_.-]{3,32}$", username):
+            return {
+                "available": False,
+                "reason": "INVALID_FORMAT",
+                "message": "아이디는 영문, 숫자, _, ., - 조합 3~32자여야 합니다."
+            }
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT id, username FROM users WHERE LOWER(username) = LOWER(?)", (username,))
+            row = cur.fetchone()
+            if row:
+                if current_user_id is not None and row["id"] == current_user_id:
+                    return {
+                        "available": False,
+                        "reason": "SAME_AS_CURRENT",
+                        "message": "현재 사용 중인 아이디입니다."
+                    }
+                return {
+                    "available": False,
+                    "reason": "DUPLICATE",
+                    "message": "이미 사용 중인 아이디입니다."
+                }
+        return {
+            "available": True,
+            "reason": "OK",
+            "message": "사용 가능한 아이디입니다."
+        }
+
+    def update_own_profile(
+        self,
+        user_id: int,
+        new_username: Optional[str] = None,
+        new_display_name: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Updates logged-in user's username and/or display_name safely with uniqueness check."""
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT id, username, display_name, role, status FROM users WHERE id = ?", (user_id,))
+            row = cur.fetchone()
+            if not row:
+                return {"ok": False, "error": "계정을 찾을 수 없습니다."}
+
+            target_username = row["username"]
+            target_display_name = row["display_name"]
+
+            if new_username is not None:
+                candidate = new_username.strip()
+                if candidate and candidate != row["username"]:
+                    if not re.match(r"^[a-zA-Z0-9_.-]{3,32}$", candidate):
+                        return {"ok": False, "error": "아이디는 영문, 숫자, _, ., - 조합 3~32자여야 합니다."}
+                    cur.execute(
+                        "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
+                        (candidate, user_id)
+                    )
+                    if cur.fetchone():
+                        return {"ok": False, "error": "이미 사용 중인 아이디입니다."}
+                    target_username = candidate
+
+            if new_display_name is not None:
+                cleaned_name = new_display_name.strip()
+                if len(cleaned_name) > 30:
+                    return {"ok": False, "error": "표시 이름은 30자 이내로 입력해 주세요."}
+                target_display_name = cleaned_name or target_username
+
+            try:
+                cur.execute(
+                    "UPDATE users SET username = ?, display_name = ? WHERE id = ?",
+                    (target_username, target_display_name, user_id)
+                )
+                conn.commit()
+            except sqlite3.IntegrityError:
+                return {"ok": False, "error": "이미 사용 중인 아이디입니다."}
+
+            return {
+                "ok": True,
+                "user": {
+                    "id": user_id,
+                    "username": target_username,
+                    "display_name": target_display_name,
+                    "role": row["role"],
+                    "allowed_modes": allowed_modes_for_role(row["role"])
+                }
+            }
 
     # ------------------ 어드민 전용: 계정 & 세션 관리 ------------------
     def list_users(self) -> List[Dict[str, Any]]:

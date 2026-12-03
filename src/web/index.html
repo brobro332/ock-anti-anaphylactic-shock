@@ -39,10 +39,14 @@
     <form id="registerFormPanel" style="display: none;" onsubmit="submitRegister(event)">
       <div class="form-group">
         <label for="regUsername">아이디 <span class="badge-req">필수 (영문/숫자 3~32자)</span></label>
-        <input type="text" id="regUsername" autocomplete="username" placeholder="예: user01" required>
+        <div style="display: flex; gap: 6px;">
+          <input type="text" id="regUsername" autocomplete="username" placeholder="예: user01" oninput="resetRegisterUsernameCheck()" required>
+          <button type="button" class="btn btn-outline btn-sm" style="flex-shrink: 0;" onclick="checkRegisterUsernameDup()">중복 확인</button>
+        </div>
+        <div id="regUsernameCheckMsg" style="font-size: 0.76rem; margin-top: 4px; display: none;"></div>
       </div>
       <div class="form-group">
-        <label for="regDisplayName">표시 이름 <span class="badge-opt">선택</span></label>
+        <label for="regDisplayName">표시 이름 <span class="badge-opt">상단바 표시 이름</span></label>
         <input type="text" id="regDisplayName" placeholder="예: 홍길동">
       </div>
       <div class="form-group">
@@ -63,11 +67,41 @@
   </div>
 </div>
 
-<!-- OWN PASSWORD CHANGE MODAL -->
-<div id="changePwModal" class="modal-backdrop">
-  <div class="modal-card">
-    <h3>내 비밀번호 변경</h3>
-    <form onsubmit="submitChangeOwnPassword(event)">
+<!-- ACCOUNT SETTINGS MODAL (ID / NAME / PASSWORD) -->
+<div id="accountModal" class="modal-backdrop">
+  <div class="modal-card" style="max-width: 440px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <h3 style="margin: 0;">내 계정 설정</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeAccountModal()">닫기</button>
+    </div>
+
+    <div class="auth-tabs" style="margin-bottom: 14px;">
+      <button type="button" id="acctTabBtnProfile" class="auth-tab-btn active" onclick="switchAccountTab('profile')">아이디 / 이름 변경</button>
+      <button type="button" id="acctTabBtnPassword" class="auth-tab-btn" onclick="switchAccountTab('password')">비밀번호 변경</button>
+    </div>
+
+    <!-- Tab 1: Username & Display Name -->
+    <form id="acctPanelProfile" onsubmit="submitUpdateOwnProfile(event)">
+      <div class="form-group">
+        <label for="editOwnUsername">아이디 <span class="badge-opt">영문/숫자 3~32자</span></label>
+        <div style="display: flex; gap: 6px;">
+          <input type="text" id="editOwnUsername" autocomplete="username" oninput="resetOwnUsernameCheck()" required>
+          <button type="button" class="btn btn-outline btn-sm" style="flex-shrink: 0;" onclick="checkOwnUsernameDup()">중복 확인</button>
+        </div>
+        <div id="editOwnUsernameMsg" style="font-size: 0.76rem; margin-top: 4px; display: none;"></div>
+      </div>
+      <div class="form-group">
+        <label for="editOwnDisplayName">표시 이름 <span class="badge-opt">아이디 옆에 표시</span></label>
+        <input type="text" id="editOwnDisplayName" maxlength="30" placeholder="표시할 이름을 입력하세요">
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAccountModal()">취소</button>
+        <button type="submit" id="btnSaveOwnProfile" class="btn btn-sm">변경 사항 저장</button>
+      </div>
+    </form>
+
+    <!-- Tab 2: Change Password -->
+    <form id="acctPanelPassword" style="display: none;" onsubmit="submitChangeOwnPassword(event)">
       <div class="form-group">
         <label for="chgCurrPw">현재 비밀번호</label>
         <input type="password" id="chgCurrPw" autocomplete="current-password" required>
@@ -81,7 +115,7 @@
         <input type="password" id="chgNewPw2" autocomplete="new-password" required>
       </div>
       <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px;">
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeChangePasswordModal()">취소</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAccountModal()">취소</button>
         <button type="submit" class="btn btn-sm">비밀번호 변경</button>
       </div>
     </form>
@@ -118,7 +152,7 @@
     </h1>
       <div class="header-user-bar">
         <span id="headerUserChip" class="user-chip">-</span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openChangePasswordModal()">비번변경</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openAccountModal()">계정설정</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="logoutUser()">로그아웃</button>
       </div>
   </div>
