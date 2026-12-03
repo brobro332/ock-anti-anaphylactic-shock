@@ -1137,6 +1137,133 @@
     .planner-box-value { font-size: 1.2rem; font-weight: 800; color: #0f172a; margin-top: 3px; }
     .planner-box-sub { font-size: 0.73rem; color: #475569; margin-top: 3px; }
 
+    /* Simplified Meals UX Hero & Spotlight */
+    .meal-hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .meal-hero-score-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .meal-hero-pct {
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--safe);
+      line-height: 1;
+      letter-spacing: -0.5px;
+    }
+    .meal-hero-label {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .meal-hero-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .meal-hero-bar {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .meal-hero-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #059669);
+      border-radius: 9999px;
+      transition: width 0.35s ease;
+    }
+    .meal-hero-tip {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 3px solid var(--primary);
+      border-radius: 7px;
+      padding: 8px 11px;
+      font-size: 0.82rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .planner-step-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .planner-step-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+    }
+    .planner-step-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #1e293b;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .planner-spotlight {
+      background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+      border: 1.5px solid #6ee7b7;
+      border-radius: 11px;
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .planner-spotlight-main {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #065f46;
+      line-height: 1.3;
+    }
+    .planner-spotlight-sub {
+      font-size: 0.82rem;
+      color: #334155;
+      margin-top: 4px;
+    }
+    .planner-danger-pill {
+      background: #fff1f2;
+      border: 1px solid #fecaca;
+      color: #9f1239;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: right;
+    }
+    .preset-time-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .preset-time-btn:hover { background: #f1f5f9; }
+    .preset-time-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
     /* Flexible Template Memo UI */
     .soft-guide-banner {
       background: #f5f3ff;
@@ -1211,6 +1338,9 @@
     @media (max-width: 900px) {
       .trend-14d-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
       .planner-result-grid { grid-template-columns: 1fr; }
+      .planner-spotlight { padding: 13px 14px; }
+      .planner-spotlight-main { font-size: 1.08rem; }
+      .planner-danger-pill { width: 100%; text-align: left; }
       .sym-system-row { grid-template-columns: 1fr; gap: 5px; }
       .tpl-timeline-row { grid-template-columns: 1fr; }
       header.app-header {
@@ -1558,222 +1688,197 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- VIEW 2: 식단 기록 및 분석 (환자 모드 - Requirement #9) -->
+    <!-- VIEW 2: 식단 기록 및 분석 (UX 간소화: 한눈에 보기 + 상세 분석 2탭 구성) -->
     <!-- ========================================================================= -->
     <section id="view-meals" class="view-pane">
-      <div class="card">
-        <h2>
-          <div class="card-title-left">
-            <span>식단 데이터 분석 및 알레르겐 노출 통계</span>
-            <span class="has-tooltip">
-              <span class="tooltip-icon">?</span>
-              <span class="tooltip-content">
-                <strong>식단 분석 안내</strong><br>
-                식후 안전 타이머에 누적된 식단과 알레르겐·일일 컨디션 보조인자 가산 내역을 종합 집계해 고위험 노출 패턴을 파악합니다.
-              </span>
-            </span>
+      <!-- Top Mode Bar -->
+      <div class="card" style="padding: 12px 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div class="segmented-tabs">
+            <button type="button" id="mealsSubTabOverview" class="seg-btn active" onclick="switchMealsSubTab('overview')">한눈에 보기 · 식사 시간 계산</button>
+            <button type="button" id="mealsSubTabDetail" class="seg-btn" onclick="switchMealsSubTab('detail')">상세 통계 · 위험 패턴</button>
           </div>
           <button type="button" class="btn btn-outline btn-sm" onclick="loadMealAnalytics()">새로고침</button>
-        </h2>
-
-        <div class="grid-4" style="margin-bottom: 16px;">
-          <div class="stat-box">
-            <div class="stat-label">총 식단 기록</div>
-            <div id="mealStatTotal" class="stat-value">0건</div>
-            <div class="stat-sub">타이머 연동 누적</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">알레르겐 포함 식사</div>
-            <div id="mealStatExposed" class="stat-value" style="color: var(--danger);">0건</div>
-            <div id="mealStatExposedRatio" class="stat-sub">전체 대비 0%</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">알레르겐 미포함</div>
-            <div id="mealStatSafe" class="stat-value" style="color: var(--safe);">0건</div>
-            <div class="stat-sub">저위험 식사</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">발작 연관 주의 식단</div>
-            <div id="mealStatCorrelated" class="stat-value" style="color: var(--warning);">0건</div>
-            <div class="stat-sub">과거 에피소드 대조</div>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="condition-group" style="margin-bottom: 0;">
-            <div class="condition-title">알레르겐별 노출 빈도</div>
-            <div id="allergenChartBox" style="font-size: 0.82rem; color: var(--text-muted);">데이터 집계 중...</div>
-          </div>
-          <div class="condition-group" style="margin-bottom: 0;">
-            <div class="condition-title">끼니별 기록 분포</div>
-            <div id="mealTypeChartBox" style="font-size: 0.82rem; color: var(--text-muted);">데이터 집계 중...</div>
-          </div>
         </div>
       </div>
 
-      <div class="grid-2">
-        <!-- Compound Risk & Meal-Time Pattern Analysis (Replaces Frequent Meals) -->
+      <!-- ==================== SUB-TAB 1: 한눈에 보기 · 식사 시간 계산 ==================== -->
+      <div id="mealsPaneOverview">
+        <!-- 1. Hero Summary Card -->
+        <div class="card">
+          <div class="meal-hero-top">
+            <div>
+              <div class="meal-hero-score-wrap">
+                <span id="mealHeroPct" class="meal-hero-pct">-</span>
+                <span class="meal-hero-label">안심 식사 비율</span>
+              </div>
+              <div id="mealHeroSub" class="meal-hero-sub">식후 안전 타이머에 기록된 식단을 바탕으로 자동 정리됩니다.</div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <span id="trendStreakBadge" class="pill pill-safe">연속 안심 0끼</span>
+              <span id="mealHeroTopAlg" class="pill pill-neutral">주의 재료 기록 없음</span>
+              <span id="trendRecordedBadge" class="pill pill-info">최근 2주 0일 기록</span>
+            </div>
+          </div>
+
+          <div class="meal-hero-bar">
+            <div id="mealHeroBarFill" class="meal-hero-bar-fill" style="width: 0%;"></div>
+          </div>
+
+          <div id="mealHeroTip" class="meal-hero-tip">
+            식후 안전 타이머에 식사를 기록하면 맞춤형 한 줄 가이드가 여기에 표시됩니다.
+          </div>
+        </div>
+
+        <!-- 2. Super Simple Pre-Exercise Meal Time Calculator -->
         <div class="card">
           <h2>
             <div class="card-title-left">
-              <span>복합 위험 노출 및 시간대 패턴</span>
-              <span class="has-tooltip">
-                <span class="tooltip-icon">?</span>
-                <span class="tooltip-content">
-                  <strong>복합 위험(FDEIA 임계값 저하)이란?</strong><br>
-                  밀가루·갑각류·계란 등 알레르겐 섭취와 감기·생리·NSAIDs·고피로 같은 보조인자가 동시에 겹치면 쇼크 발생 위험이 크게 높아집니다. 끼니별 알레르겐 비율과 최근 복합 위험 식사를 확인하세요.
-                </span>
-              </span>
+              <span>운동 전, 몇 시까지 먹으면 안전할까?</span>
             </div>
+            <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">먹기 전 미리 확인</span>
           </h2>
-          <div id="riskPatternBox" style="font-size: 0.84rem; color: var(--text-muted);">데이터 집계 중...</div>
-        </div>
 
-        <!-- Episode-Correlated Meals -->
-        <div class="card">
-          <h2>
-            <div class="card-title-left">
-              <span>과거 에피소드 연관 주의 식단</span>
-              <span class="has-tooltip">
-                <span class="tooltip-icon">?</span>
-                <span class="tooltip-content">
-                  <strong>연관 식단 판정 기준</strong><br>
-                  과거 아나필락시스 발생 당일에 기록된 식단이거나, 에피소드의 추정 유발 음식과 유사한 메뉴명이 감지된 기록을 자동 표시합니다.
-                </span>
-              </span>
-            </div>
-          </h2>
-          <div id="correlatedMealsList" style="font-size: 0.84rem; color: var(--text-muted);">연관된 식단 기록이 없습니다.</div>
-        </div>
-      </div>
-
-      <!-- 14-Day Meal Safety Trend & Actionable Insights (Replaces redundant Full Meal Search/Edit table) -->
-      <div class="card">
-        <h2>
-          <div class="card-title-left">
-            <span>최근 14일 식단 안전 추이 및 나의 안전·주의 메뉴</span>
-            <span class="has-tooltip">
-              <span class="tooltip-icon">?</span>
-              <span class="tooltip-content">
-                <strong>14일 안전 추이 안내</strong><br>
-                날짜 타일을 클릭하면 해당 날짜에 기록한 식단과 알레르겐·컨디션 가산 내역을 한눈에 확인할 수 있습니다. 식단 수정·삭제는 [식후 안전 타이머] 이력에서 바로 가능합니다.
-              </span>
-            </span>
-          </div>
-          <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-            <span id="trendRecordedBadge" class="pill pill-info">14일 중 0일 기록</span>
-            <span id="trendStreakBadge" class="pill pill-safe">연속 안전 식사 0끼</span>
-          </div>
-        </h2>
-
-        <div class="trend-legend">
-          <span><span class="trend-dot" style="background:#86efac;"></span>안전 식사만</span>
-          <span><span class="trend-dot" style="background:#fcd34d;"></span>알레르겐 노출</span>
-          <span><span class="trend-dot" style="background:#fca5a5;"></span>복합 위험 / 발작일</span>
-          <span><span class="trend-dot" style="background:#e2e8f0;"></span>기록 없음</span>
-        </div>
-
-        <div id="trend14dGrid" class="trend-14d-grid"></div>
-        <div id="trendDayDetailPanel" class="trend-detail-panel" style="color: var(--text-muted);">
-          날짜를 클릭하면 해당 날짜의 식단 요약이 표시됩니다.
-        </div>
-
-        <div id="mealInsightsBox" style="margin-top: 12px;"></div>
-
-        <div class="grid-2" style="margin-top: 12px; gap: 12px;">
-          <div class="condition-group" style="margin-bottom: 0;">
-            <div class="condition-title" style="color: #065f46; margin-bottom: 4px;">
-              <span>나의 저위험 안전 식단 (알레르겐 미포함)</span>
-            </div>
-            <div id="safeMenusBox" class="menu-tag-list">
-              <span style="font-size: 0.8rem; color: var(--text-muted);">아직 기록된 저위험 식단이 없습니다.</span>
-            </div>
-          </div>
-          <div class="condition-group" style="margin-bottom: 0;">
-            <div class="condition-title" style="color: #9a3412; margin-bottom: 4px;">
-              <span>주의 필요 식단 (알레르겐 포함 이력)</span>
-            </div>
-            <div id="cautionMenusBox" class="menu-tag-list">
-              <span style="font-size: 0.8rem; color: var(--text-muted);">알레르겐 포함 식단 이력이 없습니다.</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Pre-Exercise Meal Cutoff Planner (FDEIA Reverse Safety Simulator) -->
-      <div class="card">
-        <h2>
-          <div class="card-title-left">
-            <span>운동 전 식사 마감 역산 플래너 (FDEIA 사전 시뮬레이터)</span>
-            <span class="has-tooltip">
-              <span class="tooltip-icon">?</span>
-              <span class="tooltip-content">
-                <strong>식사 전 미리 계산해 보세요</strong><br>
-                예정된 춤·운동 시각을 기준으로 먹을 음식의 알레르겐과 오늘의 일일 컨디션(감기·생리·진통제·고피로)을 반영해 늦어도 몇 시까지 식사를 마쳐야 안전한지 역산합니다.
-              </span>
-            </span>
-          </div>
-          <span class="pill pill-info">식사 전 사전 점검</span>
-        </h2>
-
-        <div class="grid-2" style="gap: 14px;">
-          <div>
-            <div class="form-group" style="margin-bottom: 10px;">
-              <label>예정된 운동 / 춤 시작 시각</label>
+          <div class="planner-step-row">
+            <div class="planner-step-box">
+              <div class="planner-step-title">
+                <span>1. 언제 운동(춤)을 시작하나요?</span>
+                <select id="plannerBaseHours" style="width: auto; padding: 3px 8px; font-size: 0.76rem;" onchange="updateMealCutoffPlanner()" title="기본 소화 안전 시간">
+                  <option value="3.0">기본 간격 3시간</option>
+                  <option value="4.0" selected>기본 간격 4시간 (권장)</option>
+                  <option value="5.0">기본 간격 5시간</option>
+                </select>
+              </div>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <input type="time" id="plannerExerciseTime" value="21:00" style="width: 135px;" oninput="updateMealCutoffPlanner()">
-                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('19:00')">19:00</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('20:00')">20:00</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('21:00')">21:00</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('22:00')">22:00</button>
+                <input type="time" id="plannerExerciseTime" value="21:00" style="width: 128px; padding: 6px 9px;" oninput="onPlannerTimeInput()">
+                <button type="button" class="preset-time-btn" data-time="18:00" onclick="setPlannerPreset('18:00')">18:00</button>
+                <button type="button" class="preset-time-btn" data-time="19:00" onclick="setPlannerPreset('19:00')">19:00</button>
+                <button type="button" class="preset-time-btn" data-time="20:00" onclick="setPlannerPreset('20:00')">20:00</button>
+                <button type="button" class="preset-time-btn active" data-time="21:00" onclick="setPlannerPreset('21:00')">21:00</button>
+                <button type="button" class="preset-time-btn" data-time="22:00" onclick="setPlannerPreset('22:00')">22:00</button>
               </div>
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <label>기본 안전 간격 (기본 4.0시간)</label>
-              <div class="slider-container">
-                <input type="range" id="plannerBaseHours" min="2" max="6" step="0.5" value="4.0" oninput="updateMealCutoffPlanner()">
-                <span id="plannerBaseHoursVal" class="slider-val">4.0시간</span>
+
+            <div class="planner-step-box">
+              <div class="planner-step-title">
+                <span>2. 먹을 음식에 주의 재료가 들어가나요? <small style="font-weight: 500; color: var(--text-muted);">(해당되는 것만 누르세요)</small></span>
+              </div>
+              <div class="chip-group">
+                <button type="button" class="chip-btn" id="planAlgWheat" onclick="togglePlannerChip(this, 'active-warning')">밀가루 (+1시간)</button>
+                <button type="button" class="chip-btn" id="planAlgShrimp" onclick="togglePlannerChip(this, 'active-danger')">새우·갑각류 (+1시간)</button>
+                <button type="button" class="chip-btn" id="planAlgEgg" onclick="togglePlannerChip(this, 'active-warning')">계란 (+1시간)</button>
+                <button type="button" class="chip-btn" id="planCofactorChip" onclick="togglePlannerChip(this, 'active')">컨디션 저하 (+30분)</button>
               </div>
             </div>
           </div>
 
-          <div>
-            <div class="form-group" style="margin-bottom: 10px;">
-              <label>섭취 예정 메뉴의 주의 알레르겐 (+1.0h)</label>
-              <div class="chip-group" style="margin-top: 4px;">
-                <button type="button" class="chip-btn" id="planAlgWheat" onclick="togglePlannerChip(this, 'active-warning')">밀가루</button>
-                <button type="button" class="chip-btn" id="planAlgShrimp" onclick="togglePlannerChip(this, 'active-danger')">새우/갑각류</button>
-                <button type="button" class="chip-btn" id="planAlgEgg" onclick="togglePlannerChip(this, 'active-warning')">계란</button>
+          <div class="planner-spotlight">
+            <div>
+              <div id="plannerCutoffTime" class="planner-spotlight-main">17:00 전까지 식사를 마치세요</div>
+              <div id="plannerCutoffSub" class="planner-spotlight-sub">21:00 운동 기준 · 총 4.0시간 간격 적용 (기본 4.0h)</div>
+            </div>
+            <div id="plannerDangerStart" class="planner-danger-pill">
+              19:00 이후 식사는 위험<br><span style="font-weight: 500; font-size: 0.72rem;">(운동 직전 2시간 절대 금지)</span>
+            </div>
+          </div>
+
+          <div id="plannerHiddenTipsBox" style="display: none; margin-top: 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; padding: 8px 11px; font-size: 0.8rem; color: #92400e; line-height: 1.48;"></div>
+        </div>
+
+        <!-- 3. 14-Day Visual Calendar & My Safe / Caution Menus -->
+        <div class="card">
+          <h2>
+            <div class="card-title-left">
+              <span>최근 2주 식단 달력 &amp; 내 메뉴 정리</span>
+            </div>
+            <div class="trend-legend">
+              <span><span class="trend-dot" style="background:#86efac;"></span>안심</span>
+              <span><span class="trend-dot" style="background:#fcd34d;"></span>주의 재료</span>
+              <span><span class="trend-dot" style="background:#fca5a5;"></span>복합 위험</span>
+              <span><span class="trend-dot" style="background:#e2e8f0;"></span>미기록</span>
+            </div>
+          </h2>
+
+          <div id="trend14dGrid" class="trend-14d-grid"></div>
+          <div id="trendDayDetailPanel" class="trend-detail-panel" style="color: var(--text-muted);">
+            날짜를 누르면 그날 먹은 식단이 표시됩니다.
+          </div>
+
+          <div class="grid-2" style="margin-top: 12px; gap: 12px;">
+            <div class="condition-group" style="margin-bottom: 0;">
+              <div class="condition-title" style="color: #065f46; margin-bottom: 4px;">
+                <span>안심하고 먹은 메뉴</span>
+              </div>
+              <div id="safeMenusBox" class="menu-tag-list">
+                <span style="font-size: 0.8rem; color: var(--text-muted);">아직 기록된 안심 메뉴가 없습니다.</span>
               </div>
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="switch-label" style="margin-bottom: 0;">
-                <span>오늘 일일 컨디션 보조인자 반영 (+0.5h) <small id="plannerCofactorHint" style="color: var(--text-muted); font-weight: 500;"></small></span>
-                <input type="checkbox" id="plannerIncludeCofactor" onchange="updateMealCutoffPlanner()">
-              </label>
+            <div class="condition-group" style="margin-bottom: 0;">
+              <div class="condition-title" style="color: #9a3412; margin-bottom: 4px;">
+                <span>조심할 메뉴 (주의 재료 포함)</span>
+              </div>
+              <div id="cautionMenusBox" class="menu-tag-list">
+                <span style="font-size: 0.8rem; color: var(--text-muted);">주의 재료 포함 기록이 없습니다.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SUB-TAB 2: 상세 통계 · 위험 패턴 ==================== -->
+      <div id="mealsPaneDetail" style="display: none;">
+        <!-- Unified Allergen & Meal-Type Breakdown -->
+        <div class="card">
+          <h2>
+            <div class="card-title-left">
+              <span>주의 재료별 노출 횟수 &amp; 끼니별 패턴</span>
+            </div>
+            <span id="detailSummaryPill" class="pill pill-neutral">총 0끼</span>
+          </h2>
+          <div class="grid-2">
+            <div class="condition-group" style="margin-bottom: 0;">
+              <div class="condition-title">주의 재료별 먹은 횟수</div>
+              <div id="allergenChartBox" style="font-size: 0.82rem; color: var(--text-muted);">데이터 집계 중...</div>
+            </div>
+            <div class="condition-group" style="margin-bottom: 0;">
+              <div class="condition-title">끼니별 주의 재료 비율 · 평균 간격</div>
+              <div id="mealTypeRiskChartBox" style="font-size: 0.82rem; color: var(--text-muted);">데이터 집계 중...</div>
             </div>
           </div>
         </div>
 
-        <div class="planner-result-grid">
-          <div class="planner-box highlight-safe">
-            <div class="planner-box-label">권장 식사 마감 시각</div>
-            <div id="plannerCutoffTime" class="planner-box-value" style="color: #065f46;">17:00 이전</div>
-            <div id="plannerCutoffSub" class="planner-box-sub">이 시각 전 식사 완료 시 안전</div>
+        <!-- Compound Risk & Episode Correlation -->
+        <div class="grid-2">
+          <div class="card">
+            <h2>
+              <div class="card-title-left">
+                <span>컨디션 저하 + 주의 재료가 겹친 식사</span>
+                <span class="has-tooltip">
+                  <span class="tooltip-icon">?</span>
+                  <span class="tooltip-content">
+                    감기·생리·진통제·고피로 상태에서 밀가루·새우·계란을 먹은 기록입니다. 이런 날은 평소보다 반응 위험이 커져 안전 시간을 더 확보해야 합니다.
+                  </span>
+                </span>
+              </div>
+            </h2>
+            <div id="riskPatternBox" style="font-size: 0.84rem; color: var(--text-muted);">데이터 집계 중...</div>
           </div>
-          <div class="planner-box highlight-danger">
-            <div class="planner-box-label">극위험 금지 구간 (-2.0h)</div>
-            <div id="plannerDangerStart" class="planner-box-value" style="color: #9f1239;">19:00 이후 금지</div>
-            <div class="planner-box-sub">이 시각 이후 섭취 시 운동 절대 금지</div>
-          </div>
-          <div class="planner-box highlight-info">
-            <div class="planner-box-label">적용 안전 간격</div>
-            <div id="plannerEffectiveGap" class="planner-box-value" style="color: var(--primary);">4.0시간</div>
-            <div id="plannerGapBreakdown" class="planner-box-sub">기본 4.0h</div>
+
+          <div class="card">
+            <h2>
+              <div class="card-title-left">
+                <span>과거 증상 발생과 겹치는 식단</span>
+                <span class="has-tooltip">
+                  <span class="tooltip-icon">?</span>
+                  <span class="tooltip-content">
+                    과거 증상이 발생했던 당일 기록이거나, 당시 원인으로 추정된 음식과 비슷한 메뉴를 자동으로 모아 보여줍니다.
+                  </span>
+                </span>
+              </div>
+            </h2>
+            <div id="correlatedMealsList" style="font-size: 0.84rem; color: var(--text-muted);">연관된 식단 기록이 없습니다.</div>
           </div>
         </div>
-
-        <div id="plannerHiddenTipsBox" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; padding: 9px 12px; font-size: 0.81rem; color: #92400e; line-height: 1.48;"></div>
       </div>
     </section>
 
@@ -1998,9 +2103,7 @@
             <span>카톡 메모 AI 임상 기록기</span>
             <span class="badge" style="background: #ede9fe; color: #5b21b6;">템플릿 + Gemini AI</span>
           </div>
-          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="copyKakaoTemplateText()">카톡용 빈 양식 복사</button>
-          </div>
+          <span class="badge" style="background: #f1f5f9; color: #475569;">.env API 키 자동 적용</span>
         </h2>
 
         <!-- Mode Switcher: Template (Default / Recommended) vs Free Natural Language -->
@@ -3347,6 +3450,16 @@
   }
 
   // ------------------ 식단 데이터 분석 (Requirement #9) ------------------
+  // ------------------ 식단 기록 및 분석 (UX 간소화: 한눈에 보기 + 상세 분석) ------------------
+  function switchMealsSubTab(mode) {
+    document.getElementById('mealsSubTabOverview')?.classList.toggle('active', mode === 'overview');
+    document.getElementById('mealsSubTabDetail')?.classList.toggle('active', mode === 'detail');
+    const ov = document.getElementById('mealsPaneOverview');
+    const dt = document.getElementById('mealsPaneDetail');
+    if (ov) ov.style.display = (mode === 'overview') ? 'block' : 'none';
+    if (dt) dt.style.display = (mode === 'detail') ? 'block' : 'none';
+  }
+
   function loadMealAnalytics() {
     fetch('/api/meals/analytics')
       .then(r => r.json())
@@ -3355,133 +3468,171 @@
         const exposed = data.allergen_exposed_count || 0;
         const safe = data.allergen_free_count || 0;
         const corr = data.correlated_meals || [];
-
-        document.getElementById('mealStatTotal').innerText = `${total}건`;
-        document.getElementById('mealStatExposed').innerText = `${exposed}건`;
-        document.getElementById('mealStatExposedRatio').innerText = total ? `전체 대비 ${Math.round((exposed / total) * 100)}%` : '전체 대비 0%';
-        document.getElementById('mealStatSafe').innerText = `${safe}건`;
-        document.getElementById('mealStatCorrelated').innerText = `${corr.length}건`;
-
-        // 알레르겐 차트
         const algCounts = data.allergen_counts || {};
+        const rp = data.risk_patterns || {};
+
+        // 1. 한눈에 보기 Hero 요약
+        const safePct = total ? Math.round((safe / total) * 100) : 0;
+        const heroPctEl = document.getElementById('mealHeroPct');
+        const heroSubEl = document.getElementById('mealHeroSub');
+        const heroBarEl = document.getElementById('mealHeroBarFill');
+        const heroTopAlgEl = document.getElementById('mealHeroTopAlg');
+        const heroTipEl = document.getElementById('mealHeroTip');
+
+        if (heroPctEl) {
+          heroPctEl.innerText = total ? `${safePct}%` : '-';
+          heroPctEl.style.color = !total ? 'var(--text-muted)' : (safePct >= 70 ? 'var(--safe)' : (safePct >= 40 ? 'var(--warning)' : 'var(--danger)'));
+        }
+        if (heroSubEl) {
+          heroSubEl.innerText = total
+            ? `전체 ${total}끼 중 안심 ${safe}끼 · 주의 재료 포함 ${exposed}끼`
+            : '식후 안전 타이머에 식사를 기록하면 여기에 안전 비율이 자동으로 계산됩니다.';
+        }
+        if (heroBarEl) {
+          heroBarEl.style.width = `${safePct}%`;
+          heroBarEl.style.background = safePct >= 70 ? 'linear-gradient(90deg, #10b981, #059669)' : (safePct >= 40 ? 'linear-gradient(90deg, #f59e0b, #d97706)' : 'linear-gradient(90deg, #ef4444, #dc2626)');
+        }
+
+        // 가장 잦은 주의 재료 배지
+        const algPairs = [
+          ['밀가루', algCounts['밀가루'] || 0],
+          ['새우·갑각류', algCounts['새우'] || 0],
+          ['계란', algCounts['계란'] || 0]
+        ].filter(p => p[1] > 0).sort((a, b) => b[1] - a[1]);
+        if (heroTopAlgEl) {
+          if (algPairs.length) {
+            heroTopAlgEl.className = 'pill pill-warning';
+            heroTopAlgEl.innerText = `잦은 주의 재료: ${algPairs[0][0]} ${algPairs[0][1]}회`;
+          } else {
+            heroTopAlgEl.className = 'pill pill-neutral';
+            heroTopAlgEl.innerText = '주의 재료 기록 없음';
+          }
+        }
+
+        // 한 줄 가이드 (가장 중요한 인사이트 1개만 깔끔하게)
+        const insights = data.insights || [];
+        if (heroTipEl) {
+          heroTipEl.innerText = insights.length ? insights[0] : '식후 안전 타이머에 식사를 기록하면 맞춤형 한 줄 가이드가 여기에 표시됩니다.';
+        }
+
+        // 상세 탭 요약 배지
+        const detailPill = document.getElementById('detailSummaryPill');
+        if (detailPill) {
+          detailPill.innerText = `총 ${total}끼 (안심 ${safe} · 주의 ${exposed}${corr.length ? ` · 과거연관 ${corr.length}` : ''})`;
+        }
+
+        // 2. 상세 탭: 주의 재료별 먹은 횟수
         const algItems = [
           { label: '밀가루', count: algCounts['밀가루'] || 0, cls: 'warning' },
-          { label: '새우/갑각류', count: algCounts['새우'] || 0, cls: 'danger' },
+          { label: '새우·갑각류', count: algCounts['새우'] || 0, cls: 'danger' },
           { label: '계란', count: algCounts['계란'] || 0, cls: 'warning' },
-          { label: '알레르겐 미포함', count: safe, cls: 'safe' }
+          { label: '안심 식사 (미포함)', count: safe, cls: 'safe' }
         ];
         const maxAlg = Math.max(1, ...algItems.map(i => i.count));
-        document.getElementById('allergenChartBox').innerHTML = algItems.map(item => `
-          <div class="bar-row">
-            <div class="bar-header"><span>${item.label}</span><span>${item.count}회</span></div>
-            <div class="bar-track"><div class="bar-fill ${item.cls}" style="width:${(item.count / maxAlg) * 100}%"></div></div>
-          </div>
-        `).join('');
+        const algBox = document.getElementById('allergenChartBox');
+        if (algBox) {
+          algBox.innerHTML = algItems.map(item => `
+            <div class="bar-row">
+              <div class="bar-header"><span>${item.label}</span><span>${item.count}회</span></div>
+              <div class="bar-track"><div class="bar-fill ${item.cls}" style="width:${(item.count / maxAlg) * 100}%"></div></div>
+            </div>
+          `).join('');
+        }
 
-        // 끼니별 차트
-        const mtCounts = data.meal_type_counts || {};
-        const mtItems = ['아침', '점심', '저녁', '간식/야식'].map(k => ({ label: k, count: mtCounts[k] || 0 }));
-        const maxMt = Math.max(1, ...mtItems.map(i => i.count));
-        document.getElementById('mealTypeChartBox').innerHTML = mtItems.map(item => `
-          <div class="bar-row">
-            <div class="bar-header"><span>${item.label}</span><span>${item.count}회</span></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${(item.count / maxMt) * 100}%"></div></div>
-          </div>
-        `).join('');
+        // 3. 상세 탭: 끼니별 주의 재료 비율 + 평균 간격 (중복 차트 통합)
+        const mtRisk = rp.meal_type_risk || [];
+        const mtRiskBox = document.getElementById('mealTypeRiskChartBox');
+        if (mtRiskBox) {
+          const activeMts = mtRisk.filter(m => m.total_count > 0);
+          if (!activeMts.length) {
+            mtRiskBox.innerHTML = '<div style="color:var(--text-muted);">식사 기록이 쌓이면 끼니별 패턴이 표시됩니다.</div>';
+          } else {
+            mtRiskBox.innerHTML = activeMts.map(m => {
+              const barCls = m.allergen_ratio >= 60 ? 'danger' : (m.allergen_ratio >= 30 ? 'warning' : 'safe');
+              return `
+                <div class="bar-row">
+                  <div class="bar-header">
+                    <span>${escapeHtml(m.meal_type)} (총 ${m.total_count}회 · 주의 ${m.allergen_count}회)</span>
+                    <span>주의 ${m.allergen_ratio}% · 평균 ${Number(m.avg_effective_hours || 0).toFixed(1)}h</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill ${barCls}" style="width:${m.allergen_ratio}%"></div></div>
+                </div>
+              `;
+            }).join('');
+          }
+        }
 
-        // 복합 위험 노출 및 시간대 패턴 (기존 '자주 섭취한 메뉴' 대체)
-        const rp = data.risk_patterns || {};
+        // 4. 상세 탭: 컨디션 저하 + 주의 재료 겹친 식사
         const rpBox = document.getElementById('riskPatternBox');
         if (rpBox) {
           if (!total) {
-            rpBox.innerHTML = '<div style="color:var(--text-muted);">식단 타이머 기록이 쌓이면 복합 위험 패턴과 끼니별 알레르겐 비율을 분석해 드립니다.</div>';
+            rpBox.innerHTML = '<div style="color:var(--text-muted);">식단 기록이 쌓이면 컨디션과 겹친 주의 식사를 자동으로 모아 보여줍니다.</div>';
           } else {
             const avgH = Number(rp.avg_effective_safe_hours || 0).toFixed(1);
             const compCnt = rp.compound_risk_count || 0;
             const r7Tot = rp.recent_7d_total || 0;
             const r7Alg = rp.recent_7d_allergen || 0;
-            const mtRisk = (rp.meal_type_risk || []).filter(m => m.total_count > 0);
             const compMeals = rp.compound_risk_meals || [];
 
             const summaryHtml = `
-              <div class="grid-3" style="gap: 8px; margin-bottom: 12px;">
+              <div class="grid-3" style="gap: 8px; margin-bottom: 10px;">
                 <div class="stat-box" style="padding: 8px 10px;">
-                  <div class="stat-label">평균 적용 안전시간</div>
-                  <div class="stat-value" style="font-size: 1.05rem; color: var(--primary);">${avgH}h</div>
+                  <div class="stat-label">평균 안전 간격</div>
+                  <div class="stat-value" style="font-size: 1.02rem; color: var(--primary);">${avgH}시간</div>
                 </div>
                 <div class="stat-box" style="padding: 8px 10px;">
-                  <div class="stat-label">복합 위험 식사</div>
-                  <div class="stat-value" style="font-size: 1.05rem; color: ${compCnt > 0 ? 'var(--danger)' : 'var(--safe)'};">${compCnt}건</div>
+                  <div class="stat-label">컨디션 겹침</div>
+                  <div class="stat-value" style="font-size: 1.02rem; color: ${compCnt > 0 ? 'var(--danger)' : 'var(--safe)'};">${compCnt}건</div>
                 </div>
                 <div class="stat-box" style="padding: 8px 10px;">
-                  <div class="stat-label">최근 7일 알레르겐</div>
-                  <div class="stat-value" style="font-size: 1.05rem;">${r7Alg} / ${r7Tot}식</div>
+                  <div class="stat-label">최근 7일 주의</div>
+                  <div class="stat-value" style="font-size: 1.02rem;">${r7Alg} / ${r7Tot}끼</div>
                 </div>
               </div>
             `;
 
-            const timingHtml = mtRisk.length ? `
-              <div style="margin-bottom: 10px;">
-                <div style="font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;">끼니별 알레르겐 포함률 및 평균 안전시간</div>
-                ${mtRisk.map(m => {
-                  const barCls = m.allergen_ratio >= 60 ? 'danger' : (m.allergen_ratio >= 30 ? 'warning' : 'safe');
-                  return `
-                    <div class="bar-row" style="margin-bottom: 6px;">
-                      <div class="bar-header">
-                        <span>${escapeHtml(m.meal_type)} (${m.allergen_count}/${m.total_count}회)</span>
-                        <span>포함률 ${m.allergen_ratio}% · 평균 ${m.avg_effective_hours.toFixed(1)}h</span>
-                      </div>
-                      <div class="bar-track"><div class="bar-fill ${barCls}" style="width:${m.allergen_ratio}%"></div></div>
-                    </div>
-                  `;
-                }).join('')}
+            const compListHtml = compMeals.length ? compMeals.map(cm => `
+              <div style="padding: 7px 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; margin-bottom: 6px; font-size: 0.81rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                  <strong>[${escapeHtml(cm.meal_type)}] ${escapeHtml(cm.meal_desc)}</strong>
+                  <span class="pill pill-danger">${Number(cm.effective_safe_hours).toFixed(1)}시간</span>
+                </div>
+                <div style="color:#64748b; font-size:0.74rem; margin-top:2px;">
+                  재료: ${escapeHtml((cm.allergen_tags || []).join(', '))} · 컨디션: ${escapeHtml((cm.cofactor_tags || []).join(', '))}
+                </div>
               </div>
-            ` : '';
+            `).join('') : '<div style="font-size:0.8rem; color:var(--safe); background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 10px; border-radius:7px;">컨디션 저하와 주의 재료가 동시에 겹친 식사 기록이 없습니다.</div>';
 
-            const compListHtml = compMeals.length ? `
-              <div>
-                <div style="font-size: 0.78rem; font-weight: 700; color: #9f1239; margin-bottom: 5px;">최근 복합 위험 식사 (알레르겐 + 컨디션 보조인자 동시)</div>
-                ${compMeals.map(cm => `
-                  <div style="padding: 6px 9px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; margin-bottom: 5px; font-size: 0.8rem;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                      <strong>[${escapeHtml(cm.meal_type)}] ${escapeHtml(cm.meal_desc)}</strong>
-                      <span class="pill pill-danger">${Number(cm.effective_safe_hours).toFixed(1)}시간</span>
-                    </div>
-                    <div style="color:#64748b; font-size:0.74rem; margin-top:2px;">
-                      알레르겐: ${escapeHtml((cm.allergen_tags || []).join(', '))} · 컨디션: ${escapeHtml((cm.cofactor_tags || []).join(', '))}
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            ` : '<div style="font-size:0.78rem; color:var(--safe); background:#f0fdf4; border:1px solid #bbf7d0; padding:7px 10px; border-radius:6px;">알레르겐과 컨디션 보조인자가 동시에 겹친 복합 위험 식사 기록이 없습니다.</div>';
-
-            rpBox.innerHTML = summaryHtml + timingHtml + compListHtml;
+            rpBox.innerHTML = summaryHtml + compListHtml;
           }
         }
 
-        // 에피소드 연관 식단
-        if (!corr.length) {
-          document.getElementById('correlatedMealsList').innerHTML = '<div style="color:var(--text-muted);">과거 아나필락시스 발생 에피소드와 직접 연관된 식단 기록이 없습니다.</div>';
-        } else {
-          document.getElementById('correlatedMealsList').innerHTML = corr.map(c => `
-            <div style="padding:7px 10px; background:#fff1f2; border:1px solid #fecaca; border-radius:7px; margin-bottom:6px; font-size:0.82rem;">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong>[${escapeHtml(c.meal_type)}] ${escapeHtml(c.meal_desc)}</strong>
-                <span class="pill pill-danger">${escapeHtml(c.reason)}</span>
+        // 5. 상세 탭: 과거 증상 발생과 겹치는 식단
+        const corrEl = document.getElementById('correlatedMealsList');
+        if (corrEl) {
+          if (!corr.length) {
+            corrEl.innerHTML = '<div style="color:var(--text-muted);">과거 증상 발생과 직접 겹치는 식단 기록이 없습니다.</div>';
+          } else {
+            corrEl.innerHTML = corr.map(c => `
+              <div style="padding:7px 10px; background:#fff1f2; border:1px solid #fecaca; border-radius:7px; margin-bottom:6px; font-size:0.82rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <strong>[${escapeHtml(c.meal_type)}] ${escapeHtml(c.meal_desc)}</strong>
+                  <span class="pill pill-danger">${escapeHtml(c.reason)}</span>
+                </div>
+                <div style="color:#64748b; font-size:0.75rem; margin-top:2px;">기록: ${escapeHtml(String(c.recorded_at || '').slice(0, 16))} · 재료: ${(c.allergen_tags || []).join(', ') || '없음'}</div>
               </div>
-              <div style="color:#64748b; font-size:0.75rem; margin-top:2px;">기록: ${escapeHtml(String(c.recorded_at || '').slice(0, 16))} | 알레르겐: ${(c.allergen_tags || []).join(', ') || '없음'}</div>
-            </div>
-          `).join('');
+            `).join('');
+          }
         }
 
-        // 최근 14일 식단 안전 추이 + 맞춤 인사이트 + 나의 안전/주의 메뉴
+        // 6. 최근 2주 달력 + 안전/주의 메뉴
         cachedDailyTrend14d = data.daily_trend_14d || [];
         const recDays = data.recorded_days_14d || 0;
         const streakSafe = data.streak_safe_meals || 0;
         const recBadge = document.getElementById('trendRecordedBadge');
         const streakBadge = document.getElementById('trendStreakBadge');
-        if (recBadge) recBadge.innerText = `14일 중 ${recDays}일 기록`;
-        if (streakBadge) streakBadge.innerText = `연속 안전 식사 ${streakSafe}끼`;
+        if (recBadge) recBadge.innerText = `최근 2주 ${recDays}일 기록`;
+        if (streakBadge) streakBadge.innerText = `연속 안심 ${streakSafe}끼`;
 
         if (!selectedTrendDate || !cachedDailyTrend14d.some(d => d.date === selectedTrendDate)) {
           const lastRecorded = [...cachedDailyTrend14d].reverse().find(d => d.total_count > 0);
@@ -3489,18 +3640,12 @@
         }
         renderDailyTrend14d();
 
-        const insights = data.insights || [];
-        const insightsBox = document.getElementById('mealInsightsBox');
-        if (insightsBox) {
-          insightsBox.innerHTML = insights.map(txt => `<div class="insight-item">${escapeHtml(txt)}</div>`).join('');
-        }
-
         const safeMenus = data.safe_menus || [];
         const safeBox = document.getElementById('safeMenusBox');
         if (safeBox) {
           safeBox.innerHTML = safeMenus.length
             ? safeMenus.map(m => `<span class="menu-tag menu-tag-safe">${escapeHtml(m.meal_desc)} <strong>${m.count}회</strong></span>`).join('')
-            : '<span style="font-size: 0.8rem; color: var(--text-muted);">아직 기록된 저위험 식단이 없습니다.</span>';
+            : '<span style="font-size: 0.8rem; color: var(--text-muted);">아직 기록된 안심 메뉴가 없습니다.</span>';
         }
 
         const cautionMenus = data.caution_menus || [];
@@ -3511,7 +3656,7 @@
                 const algTxt = (m.allergen_tags || []).length ? ` (${m.allergen_tags.join(', ')})` : '';
                 return `<span class="menu-tag menu-tag-caution">${escapeHtml(m.meal_desc)}${escapeHtml(algTxt)} <strong>${m.count}회</strong></span>`;
               }).join('')
-            : '<span style="font-size: 0.8rem; color: var(--text-muted);">알레르겐 포함 식단 이력이 없습니다.</span>';
+            : '<span style="font-size: 0.8rem; color: var(--text-muted);">주의 재료 포함 기록이 없습니다.</span>';
         }
       }).catch(() => {});
   }
@@ -3578,11 +3723,24 @@
     panel.innerHTML = header + itemsHtml;
   }
 
-  // ------------------ 운동 전 식사 마감 역산 플래너 (FDEIA 사전 시뮬레이터) ------------------
+  // ------------------ 운동 전 식사 시간 계산기 ------------------
+  function highlightPlannerPreset(timeStr) {
+    document.querySelectorAll('.preset-time-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.time === timeStr);
+    });
+  }
+
+  function onPlannerTimeInput() {
+    const val = document.getElementById('plannerExerciseTime')?.value || '21:00';
+    highlightPlannerPreset(val);
+    updateMealCutoffPlanner();
+  }
+
   function setPlannerPreset(timeStr) {
     const input = document.getElementById('plannerExerciseTime');
     if (input) {
       input.value = timeStr;
+      highlightPlannerPreset(timeStr);
       updateMealCutoffPlanner();
     }
   }
@@ -3594,10 +3752,11 @@
 
   function syncPlannerCofactorFromTracker() {
     const cofs = getSelectedCofactors();
-    const chk = document.getElementById('plannerIncludeCofactor');
-    const hint = document.getElementById('plannerCofactorHint');
-    if (chk) chk.checked = cofs.length > 0;
-    if (hint) hint.innerText = cofs.length ? `(감지됨: ${cofs.join(', ')})` : '(현재 안정)';
+    const chip = document.getElementById('planCofactorChip');
+    if (chip) {
+      chip.classList.toggle('active', cofs.length > 0);
+      chip.innerText = cofs.length ? `컨디션 저하: ${cofs.join(', ')} (+30분)` : '컨디션 저하 (+30분)';
+    }
     updateMealCutoffPlanner();
   }
 
@@ -3617,14 +3776,12 @@
   function updateMealCutoffPlanner() {
     const timeVal = document.getElementById('plannerExerciseTime')?.value || '21:00';
     const baseHours = parseFloat(document.getElementById('plannerBaseHours')?.value || '4.0');
-    const baseValEl = document.getElementById('plannerBaseHoursVal');
-    if (baseValEl) baseValEl.innerText = baseHours.toFixed(1) + '시간';
 
     const hasWheat = document.getElementById('planAlgWheat')?.classList.contains('active-warning');
     const hasShrimp = document.getElementById('planAlgShrimp')?.classList.contains('active-danger');
     const hasEgg = document.getElementById('planAlgEgg')?.classList.contains('active-warning');
     const hasAllergen = hasWheat || hasShrimp || hasEgg;
-    const hasCof = !!document.getElementById('plannerIncludeCofactor')?.checked;
+    const hasCof = !!document.getElementById('planCofactorChip')?.classList.contains('active');
 
     const algBuf = hasAllergen ? 1.0 : 0.0;
     const cofBuf = hasCof ? 0.5 : 0.0;
@@ -3635,32 +3792,31 @@
     const cutoffStr = formatMinutesAsClock(exTotalMins - effGap * 60);
     const dangerStartStr = formatMinutesAsClock(exTotalMins - 120);
 
+    const parts = [`기본 ${baseHours.toFixed(1)}h`];
+    if (algBuf > 0) parts.push('주의 재료 +1.0h');
+    if (cofBuf > 0) parts.push('컨디션 +0.5h');
+
     const cutoffEl = document.getElementById('plannerCutoffTime');
     const cutoffSubEl = document.getElementById('plannerCutoffSub');
     const dangerEl = document.getElementById('plannerDangerStart');
-    const gapEl = document.getElementById('plannerEffectiveGap');
-    const breakdownEl = document.getElementById('plannerGapBreakdown');
-    if (cutoffEl) cutoffEl.innerText = `${cutoffStr} 이전`;
-    if (cutoffSubEl) cutoffSubEl.innerText = `${timeVal} 운동 기준, 이 시각 전 식사 완료 권장`;
-    if (dangerEl) dangerEl.innerText = `${dangerStartStr} 이후 금지`;
-    if (gapEl) gapEl.innerText = `${effGap.toFixed(1)}시간`;
-
-    const parts = [`기본 ${baseHours.toFixed(1)}h`];
-    if (algBuf > 0) parts.push('알레르겐 +1.0h');
-    if (cofBuf > 0) parts.push('컨디션 +0.5h');
-    if (breakdownEl) breakdownEl.innerText = parts.join(' + ');
+    if (cutoffEl) cutoffEl.innerText = `${cutoffStr} 전까지 식사를 마치세요`;
+    if (cutoffSubEl) cutoffSubEl.innerText = `${timeVal} 운동 기준 · 총 ${effGap.toFixed(1)}시간 간격 (${parts.join(' + ')})`;
+    if (dangerEl) dangerEl.innerHTML = `${dangerStartStr} 이후 식사는 위험<br><span style="font-weight: 500; font-size: 0.72rem;">(운동 직전 2시간 절대 금지)</span>`;
 
     const tipsBox = document.getElementById('plannerHiddenTipsBox');
     if (tipsBox) {
       const tips = [];
-      if (hasWheat) tips.push('<strong>밀가루 숨은 성분 주의:</strong> 빵·면뿐 아니라 돈까스·튀김옷, 어묵, 카레/짜장 루, 일부 간장·고추장·소스류에도 밀이 포함될 수 있습니다.');
-      if (hasShrimp) tips.push('<strong>새우/갑각류 숨은 성분 주의:</strong> 새우젓(김치·국밥), 해물 육수, 게맛살·어묵, 굴소스/피시소스 교차 오염 여부를 확인하세요.');
-      if (hasEgg) tips.push('<strong>계란 숨은 성분 주의:</strong> 마요네즈·타르타르소스, 버거 패티/튀김옷 반죽, 베이커리류, 일부 생면 반죽에 계란이 들어갑니다.');
-      if (hasCof) tips.push('<strong>컨디션 보조인자 활성 중:</strong> 면역 임계값이 낮아진 상태이므로 평소 괜찮던 소량 알레르겐도 반응할 수 있습니다. 운동 강도를 낮추거나 충분한 간격을 두세요.');
-      if (!tips.length) {
-        tips.push('<strong>FDEIA 식전 기본 수칙:</strong> 알레르기가 약하거나 없는 일반 식사라도 식후 최소 4시간(극위험 2시간)은 땀이 나는 춤·유산소 운동을 피하고, 운동 직후 식사도 충분한 진정 후 섭취하세요.');
+      if (hasWheat) tips.push('<strong>밀가루 숨은 성분:</strong> 튀김옷·돈까스, 어묵, 카레/짜장 루, 일부 간장·소스류에도 들어갈 수 있어요.');
+      if (hasShrimp) tips.push('<strong>새우·갑각류 숨은 성분:</strong> 김치 새우젓, 해물 육수, 게맛살·어묵, 굴소스를 확인하세요.');
+      if (hasEgg) tips.push('<strong>계란 숨은 성분:</strong> 마요네즈·소스, 튀김 반죽, 빵·생면류에 들어갈 수 있어요.');
+      if (hasCof) tips.push('<strong>컨디션 저하 중:</strong> 평소 괜찮던 소량에도 반응할 수 있으니 시간 간격을 꼭 지켜주세요.');
+      if (tips.length) {
+        tipsBox.style.display = 'block';
+        tipsBox.innerHTML = tips.join('<br>');
+      } else {
+        tipsBox.style.display = 'none';
+        tipsBox.innerHTML = '';
       }
-      tipsBox.innerHTML = tips.join('<br>');
     }
   }
 
@@ -3838,22 +3994,6 @@
     const freePane = document.getElementById('memoFreePane');
     if (tplPane) tplPane.style.display = (mode === 'template') ? 'block' : 'none';
     if (freePane) freePane.style.display = (mode === 'free') ? 'block' : 'none';
-  }
-
-  function copyKakaoTemplateText() {
-    const todayStr = document.getElementById('memoDateInput')?.value || new Date().toISOString().split('T')[0];
-    const tpl = `[증상 간편 메모 - ${todayStr}]
-- 식사 (시각/메뉴): 
-- 운동·활동 (시각/내용): 
-- 증상 시작 시각: 
-- 증상: (예: 발진, 가려움, 숨참, 어지러움 등)
-- 대처/복용약: 
-- 진정 시각/메모: `;
-    navigator.clipboard.writeText(tpl).then(() => {
-      alert('카톡용 가벼운 메모 양식이 복사되었습니다.\n메모 후 [자유 자연어 메모] 또는 [간편 템플릿 기록]에 옮겨 적으실 수 있습니다.');
-    }).catch(() => {
-      alert(tpl);
-    });
   }
 
   function toggleTplChip(btn, activeClass) {
