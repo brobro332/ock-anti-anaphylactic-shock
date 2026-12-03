@@ -18,8 +18,16 @@ import hashlib
 import hmac
 import secrets
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any, List, Tuple
+
+
+KST = timezone(timedelta(hours=9))
+
+
+def now_kst() -> datetime:
+    """Returns current Korean Standard Time (UTC+9) as naive datetime for consistent SQLite storage."""
+    return datetime.now(KST).replace(tzinfo=None)
 
 
 SESSION_COOKIE_NAME = "sentinel_sid"
@@ -152,7 +160,7 @@ class AuthManager:
         if not username or not password:
             return None
 
-        now_iso = datetime.now().isoformat()
+        now_iso = now_kst().isoformat()
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
@@ -168,7 +176,7 @@ class AuthManager:
         username = username.strip()
         if not username or len(password) < 4:
             raise ValueError("아이디와 비밀번호(4자 이상)를 정확히 입력해 주세요.")
-        now_iso = datetime.now().isoformat()
+        now_iso = now_kst().isoformat()
         pw_hash = hash_password(password)
         with self._get_connection() as conn:
             cur = conn.cursor()
@@ -212,7 +220,7 @@ class AuthManager:
 
     # ------------------ 브루트포스 방어 (Rate Limiting) ------------------
     def _is_rate_limited(self, ip_address: str, username: str, now: Optional[datetime] = None) -> bool:
-        now = now or datetime.now()
+        now = now or now_kst()
         cutoff = (now - timedelta(minutes=LOGIN_LOCKOUT_MINUTES)).isoformat()
         user_key = f"u:{ip_address}:{username.lower()}"
         ip_key = f"ip:{ip_address}"
@@ -227,7 +235,7 @@ class AuthManager:
         return u_cnt >= LOGIN_MAX_FAILURES or ip_cnt >= (LOGIN_MAX_FAILURES * 3)
 
     def _record_login_failure(self, ip_address: str, username: str, now: Optional[datetime] = None):
-        now_iso = (now or datetime.now()).isoformat()
+        now_iso = (now or now_kst()).isoformat()
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("INSERT INTO login_attempts (attempt_key, attempted_at) VALUES (?, ?)", (f"u:{ip_address}:{username.lower()}", now_iso))
@@ -249,7 +257,7 @@ class AuthManager:
         if not password or len(password) < 6:
             return {"ok": False, "error": "비밀번호는 최소 6자 이상 입력해 주세요."}
 
-        now_iso = datetime.now().isoformat()
+        now_iso = now_kst().isoformat()
         pw_hash = hash_password(password)
         try:
             with self._get_connection() as conn:
@@ -283,7 +291,7 @@ class AuthManager:
         """
         Returns (user_dict, raw_token, error_message, http_status).
         """
-        now = now or datetime.now()
+        now = now or now_kst()
         username = (username or "").strip()
         if not username or not password:
             return None, None, "아이디와 비밀번호를 입력해 주세요.", 400
@@ -354,7 +362,7 @@ class AuthManager:
     ) -> Optional[Dict[str, Any]]:
         if not raw_token:
             return None
-        now = now or datetime.now()
+        now = now or now_kst()
         tok_hash = hash_session_token(raw_token)
 
         with self._get_connection() as conn:
@@ -433,7 +441,7 @@ class AuthManager:
 
     # ------------------ 어드민 전용: 계정 & 세션 관리 ------------------
     def list_users(self) -> List[Dict[str, Any]]:
-        now_iso = datetime.now().isoformat()
+        now_iso = now_kst().isoformat()
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
@@ -450,7 +458,7 @@ class AuthManager:
     def approve_user(self, user_id: int, role: str = "patient") -> Dict[str, Any]:
         if role not in VALID_ROLES:
             return {"ok": False, "error": "유효하지 않은 권한입니다."}
-        now_iso = datetime.now().isoformat()
+        now_iso = now_kst().isoformat()
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute(
@@ -534,7 +542,7 @@ class AuthManager:
             return {"ok": True, "username": row["username"], "temp_password": new_password}
 
     def list_active_sessions(self, current_session_id: Optional[int] = None) -> List[Dict[str, Any]]:
-        now_iso = datetime.now().isoformat()
+        now_iso = now_kst().isoformat()
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""

@@ -130,6 +130,26 @@ function adminResetPassword(userId, username) {
   .catch(err => alert('비밀번호 초기화 실패: ' + err.message));
 }
 
+function summarizeUserAgent(ua) {
+  if (!ua) return '-';
+  let os = '기타 OS';
+  if (/iPhone|iPad/i.test(ua)) os = 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = '브라우저';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/Whale\//i.test(ua)) browser = 'Whale';
+  else if (/SamsungBrowser/i.test(ua)) browser = 'Samsung';
+  else if (/Chrome\//i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+  return `${browser} / ${os}`;
+}
+
 function loadAdminSessions() {
   apiJson('/api/admin/sessions')
     .then(data => {
@@ -142,7 +162,7 @@ function loadAdminSessions() {
         return;
       }
       tbody.innerHTML = sessions.map(s => {
-        const ua = (s.user_agent || '-').slice(0, 48);
+        const uaSummary = summarizeUserAgent(s.user_agent);
         const lastSeen = String(s.last_seen_at || '').slice(0, 16).replace('T', ' ');
         const exp = String(s.expires_at || '').slice(0, 10);
         const absExp = String(s.absolute_expires_at || '').slice(0, 10);
@@ -151,7 +171,7 @@ function loadAdminSessions() {
             <td><strong>${escapeHtml(s.username)}</strong> ${s.is_current ? '<span class="pill pill-info">현재 세션</span>' : ''}</td>
             <td><span class="pill pill-neutral">${escapeHtml(ROLE_DISPLAY_NAMES[s.role] || s.role)}</span></td>
             <td style="white-space:nowrap;">${escapeHtml(s.ip_address || '-')}</td>
-            <td title="${escapeHtml(s.user_agent || '')}" style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(ua)}</td>
+            <td title="${escapeHtml(s.user_agent || '')}" style="white-space:nowrap;">${escapeHtml(uaSummary)}</td>
             <td style="white-space:nowrap;">${escapeHtml(lastSeen)}</td>
             <td style="white-space:nowrap;">${escapeHtml(exp)} (최대 ${escapeHtml(absExp)})</td>
             <td style="white-space:nowrap;">

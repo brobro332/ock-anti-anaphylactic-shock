@@ -31,12 +31,16 @@
   };
 })();
 
-async function apiJson(url, options = {}) {
+async function apiFetch(url, options = {}) {
   const headers = Object.assign({}, options.headers || {});
   if (options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
-  const resp = await fetch(url, Object.assign({}, options, { headers }));
+  return fetch(url, Object.assign({}, options, { headers }));
+}
+
+async function apiJson(url, options = {}) {
+  const resp = await apiFetch(url, options);
   const data = await resp.json();
   if (!resp.ok) {
     throw new Error(data.error || ('HTTP ' + resp.status));

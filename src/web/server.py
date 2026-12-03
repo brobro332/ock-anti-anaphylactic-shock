@@ -424,6 +424,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             req = self._read_json_body()
             username = req.get("username", "")
             password = req.get("password", "")
+            prev_token = self._get_session_token_from_cookie()
             user_dict, raw_token, err, status = self.auth.authenticate_and_create_session(
                 username=username,
                 password=password,
@@ -433,6 +434,10 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             if err:
                 self._send_json_response({"error": err}, status=status)
                 return
+
+            # 같은 브라우저에 남아 있던 이전 세션 쿠키가 있으면 즉시 폐기 (유령 세션 방지)
+            if prev_token:
+                self.auth.logout_session(prev_token)
 
             cookie_hdr = self._build_session_cookie_header(raw_token, 7 * 24 * 3600)
             self._send_json_response(

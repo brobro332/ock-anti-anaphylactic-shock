@@ -154,8 +154,10 @@ async function submitRegister(e) {
 
 async function logoutUser() {
   try {
-    await apiFetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) });
-  } catch (_) {}
+    await apiJson('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) });
+  } catch (err) {
+    console.error('Logout error:', err);
+  }
   showAuthOverlay('로그아웃되었습니다.');
 }
 
