@@ -110,11 +110,11 @@ class HistParser:
                 line = line.strip()
                 if not line.startswith("*"):
                     continue
-                # 예: * **19:00 ~ 20:00 (식사/간식):** 내용
-                m = re.match(r"\*\s*\*\*(.+?)\*\*:\s*(.*)", line)
+                # 예: * **19:00 ~ 20:00 (식사/간식):** 내용 또는 * **19:00 ~ 20:00 (식사/간식)**: 내용
+                m = re.match(r"\*\s*\*\*(.+?):?\*\*:?\s*(.*)", line)
                 if m:
-                    time_and_title = m.group(1)
-                    desc = m.group(2)
+                    time_and_title = m.group(1).rstrip(":").strip()
+                    desc = m.group(2).strip()
                     event_type = EventType.OTHER
                     if "식사" in time_and_title or "간식" in time_and_title:
                         event_type = EventType.INGESTION
@@ -226,7 +226,7 @@ class HistParser:
                 emergency.resolution_time = res_tm.group(1).strip()
 
             # 특이사항
-            note_match = re.search(r"\*\s*특이사항:\s*(.+?)(?:\n|$)", em_text)
+            note_match = re.search(r"\*\s*\*{0,2}특이사항:?\*{0,2}:?\s*(.+?)(?:\n|$)", em_text)
             if note_match:
                 special_notes = note_match.group(1).strip()
 

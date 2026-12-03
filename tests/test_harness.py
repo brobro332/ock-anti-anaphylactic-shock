@@ -15,6 +15,7 @@ from src.harness.storage import StorageManager
 from src.harness.safety_timer import SafetyTimerCalculator, SafetyZone
 from src.harness.analyzer import CausalAnalyzer
 from src.harness.reporter import MedicalReporter
+from src.harness.gemini_converter import ClinicalMemoConverter
 from src.harness.models import MultiConditionStatus, AnaphylaxisStatus, AsthmaStatus
 
 
@@ -361,6 +362,112 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         finally:
             if os.path.exists(legacy_db):
                 os.remove(legacy_db)
+
+    def test_meal_analytics_14d_trend_menus_and_insights(self):
+        """14일 식단 안전 추이, 안전/주의 메뉴 분류 및 맞춤 인사이트 집계 검증"""
+        self.storage.log_timer_history("12:30", 4.0, ["밀가루"], meal_type="점심", meal_desc="치킨버거", cofactor_tags=["감기"])
+        self.storage.log_timer_history("18:30", 4.0, [], meal_type="저녁", meal_desc="된장찌개", cofactor_tags=[])
+        self.storage.log_timer_history("08:30", 4.0, [], meal_type="아침", meal_desc="사과와 밥", cofactor_tags=[])
+
+        analytics = self.storage.get_meal_analytics(episodes=[])
+        self.assertEqual(len(analytics["daily_trend_14d"]), 14)
+        self.assertGreaterEqual(analytics["recorded_days_14d"], 1)
+        self.assertEqual(analytics["streak_safe_meals"], 2)
+        safe_names = [m["meal_desc"] for m in analytics["safe_menus"]]
+        caution_names = [m["meal_desc"] for m in analytics["caution_menus"]]
+        self.assertIn("된장찌개", safe_names)
+        self.assertIn("치킨버거", caution_names)
+        self.assertGreaterEqual(len(analytics["insights"]), 1)
+
+        today_entry = analytics["daily_trend_14d"][-1]
+        self.assertEqual(today_entry["total_count"], 3)
+        self.assertEqual(today_entry["compound_count"], 1)
+        self.assertEqual(today_entry["status"], "danger")
+
+    def test_template_memo_converter_flexible_and_roundtrip_parse(self):
+        """비엄격 간편 템플릿 변환 및 HistParser / ClinicalValidator 라운드트립 검증"""
+        # 1. 최소 입력(느슨한 부분 입력)으로도 깨지지 않고 환각 없이 변환
+        minimal = ClinicalMemoConverter.convert_from_template({
+            "incident_date": "2026년 12월 3일",
+            "onset_time": "저녁 9시 반",
+            "meal_desc": "파스타",
+            "allergens": ["밀가루"],
+            "symptoms": {"skin_rash": True, "resp_dyspnea": True}
+        }, use_ai=False)
+        self.assertTrue(minimal["success"])
+        self.assertEqual(minimal["source"], "template_engine")
+        self.assertIn("21:30", minimal["markdown"])
+
+        profile, ep = HistParser.parse_content(minimal["markdown"], filepath="hist/20261203.md")
+        self.assertEqual(ep.incident_date, "2026년 12월 3일")
+        self.assertEqual(ep.onset_time, "21:30")
+        self.assertTrue(ep.symptoms.skin_rash)
+        self.assertTrue(ep.symptoms.resp_dyspnea)
+        self.assertFalse(ep.symptoms.card_visual_loss)
+        self.assertFalse(ep.emergency.epinephrine_used)
+        self.assertEqual(ep.symptoms.affected_organ_count, 2)
+
+        val = ClinicalValidator.validate_episode(ep, profile)
+        self.assertTrue(val.is_valid)
+        self.assertTrue(val.diagnostic_summary["wao_anaphylaxis_criteria_met"])
+
+        # 2. 상세 입력(타임라인 + 에피네프린 + 특이사항)
+        detailed = ClinicalMemoConverter.convert_from_template({
+            "incident_date": "2026년 12월 3일",
+            "onset_time": "21:10",
+            "meal_time": "19:00 ~ 19:40",
+            "meal_desc": "새우볶음밥",
+            "allergens": ["새우(갑각류)", "계란"],
+            "activity_time": "20:30 ~ 21:00",
+            "activity_desc": "춤 연습",
+            "cofactors": ["식후 운동/땀"],
+            "symptoms": {"skin_rash": True, "card_visual_loss": True},
+            "timeline": [
+                {"time": "21:10", "symptoms": "얼굴 발진 및 시야 흐림", "response": "에피네프린 투여 및 눕힘"}
+            ],
+            "epinephrine_used": True,
+            "epinephrine_time": "21:15",
+            "inhaler_used": False,
+            "photo_attached": True,
+            "other_meds": "에피니온 1정",
+            "resolution_time": "22:30경",
+            "special_notes": "응급실 경과 관찰 후 퇴원"
+        }, use_ai=False)
+        _, ep2 = HistParser.parse_content(detailed["markdown"], filepath="hist/20261203.md")
+        self.assertTrue(ep2.emergency.epinephrine_used)
+        self.assertEqual(ep2.emergency.epinephrine_time, "21:15")
+        self.assertTrue(ep2.photo_attached)
+        self.assertIn("응급실 경과 관찰", ep2.special_notes)
+        self.assertTrue(any(ev.event_type.name == "INGESTION" for ev in ep2.timeline))
+        self.assertTrue(any(ev.event_type.name == "ACTIVITY" for ev in ep2.timeline))
+
+    def test_backup_json_checksum_cross_language_and_legacy_compat(self):
+        """JS JSON.parse/stringify 실수-정수 변환(4.0->4) 및 기존 백업 파일 호환 무결성 검증"""
+        import json, hashlib
+        self.storage.log_timer_history("19:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="치킨버거")
+        bundle = self.storage.export_full_backup_json("hist")
+
+        # 1. 신규 백업을 JS처럼 whole-number float -> int 변환 후 검증해도 통과해야 함
+        js_roundtripped = json.loads(json.dumps(bundle, ensure_ascii=False))
+        js_roundtripped["data"] = StorageManager._normalize_json_numbers(js_roundtripped["data"])
+        v_js = StorageManager.verify_backup_json(js_roundtripped)
+        self.assertTrue(v_js["is_valid"])
+        self.assertTrue(v_js["checksum_matched"])
+
+        # 2. 기존 방식(raw Python float 4.0 포함 해시)으로 생성된 구 백업 파일도 원문 업로드 시 통과해야 함
+        legacy_bundle = json.loads(json.dumps(bundle, ensure_ascii=False))
+        raw_canonical = json.dumps(legacy_bundle["data"], ensure_ascii=False, sort_keys=True)
+        legacy_bundle["checksum_sha256"] = hashlib.sha256(raw_canonical.encode("utf-8")).hexdigest()
+        v_legacy = StorageManager.verify_backup_json(legacy_bundle)
+        self.assertTrue(v_legacy["is_valid"])
+        self.assertTrue(v_legacy["checksum_matched"])
+
+        # 3. 실제 변조 시에는 반드시 실패해야 함
+        tampered = json.loads(json.dumps(bundle, ensure_ascii=False))
+        tampered["data"]["timer_history_logs"][0]["safe_hours"] = 4.5
+        v_bad = StorageManager.verify_backup_json(tampered)
+        self.assertFalse(v_bad["is_valid"])
+        self.assertFalse(v_bad["checksum_matched"])
 
 
 if __name__ == "__main__":

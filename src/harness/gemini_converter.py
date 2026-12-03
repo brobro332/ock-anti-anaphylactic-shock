@@ -108,7 +108,266 @@ SYSTEM_PROMPT = """당신은 응급의학 및 알레르기내과 전문 임상 �
 
 
 class ClinicalMemoConverter:
-    """Converts natural language memos into standardized hist markdown records."""
+    """Converts natural language memos or lightweight structured templates into standardized hist markdown records."""
+
+    @staticmethod
+    def _normalize_time_text(raw: str) -> str:
+        """Gently normalizes casual Korean time text to HH:MM when clearly recognizable; otherwise preserves user text."""
+        s = (raw or "").strip()
+        if not s:
+            return ""
+        # 이미 HH:MM 형식이면 그대로 유지
+        if re.match(r"^\d{1,2}:\d{2}(?:\s*[~-]\s*\d{1,2}:\d{2})?$", s):
+            return s
+        # "오후 9시 10분", "저녁 9시 반", "21시 10분", "9시 10분" 등 가볍게 정규화
+        m = re.match(r"^(오전|오후|저녁|밤|새벽|아침|점심)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*반)?(?:\s*쯤|\s*경)?$", s)
+        if m:
+            period, h_str, min_str = m.group(1), m.group(2), m.group(3)
+            h = int(h_str)
+            mins = 30 if "반" in s else (int(min_str) if min_str else 0)
+            if period in ("오후", "저녁", "밤") and 1 <= h <= 11:
+                h += 12
+            elif period == "오전" and h == 12:
+                h = 0
+            return f"{h:02d}:{mins:02d}"
+        return s
+
+    @classmethod
+    def convert_from_template(
+        cls,
+        template_data: Dict[str, Any],
+        use_ai: bool = False,
+        api_key: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Converts flexible, non-strict template form inputs into standardized hist/YYYYMMDD.md markdown.
+        - Never hallucinates symptoms: only checked symptoms are marked [x].
+        - Missing fields are gracefully defaulted without rejecting partial inputs.
+        - Optional use_ai=True polishes casual notes with Gemini AI when an API key is configured.
+        """
+        data = template_data or {}
+        incident_date = (data.get("incident_date") or "").strip() or datetime.now().strftime("%Y년 %m월 %d일")
+        onset_raw = (data.get("onset_time") or "").strip()
+        onset_time = cls._normalize_time_text(onset_raw)
+
+        meal_time = cls._normalize_time_text(data.get("meal_time") or "")
+        meal_desc = (data.get("meal_desc") or "").strip()
+        allergens = [str(a).strip() for a in (data.get("allergens") or []) if str(a).strip()]
+
+        activity_time = cls._normalize_time_text(data.get("activity_time") or "")
+        activity_desc = (data.get("activity_desc") or "").strip()
+        cofactors = [str(c).strip() for c in (data.get("cofactors") or []) if str(c).strip()]
+
+        pre_meds = (data.get("pre_meds") or "").strip()
+        sym = data.get("symptoms") or {}
+
+        raw_timeline = data.get("timeline") or []
+        timeline_rows = []
+        for row in raw_timeline:
+            if not isinstance(row, dict):
+                continue
+            r_time = cls._normalize_time_text(row.get("time") or "")
+            r_sym = (row.get("symptoms") or "").strip()
+            r_resp = (row.get("response") or "").strip()
+            if not (r_time or r_sym or r_resp):
+                continue
+            if not onset_time and r_time:
+                onset_time = r_time
+            sym_cell = "<br>".join(
+                f"• {ln.lstrip('•- ').strip()}" for ln in r_sym.splitlines() if ln.strip()
+            ) if r_sym else "• 증상 경과 관찰"
+            resp_cell = "<br>".join(
+                f"• {ln.lstrip('•- ').strip()}" for ln in r_resp.splitlines() if ln.strip()
+            ) if r_resp else "• 경과 관찰"
+            timeline_rows.append(f"| **{r_time or onset_time or '기록'}** | {sym_cell} | {resp_cell} |")
+
+        epinephrine_used = bool(data.get("epinephrine_used", False))
+        epinephrine_time = cls._normalize_time_text(data.get("epinephrine_time") or "")
+        inhaler_used = bool(data.get("inhaler_used", False))
+        inhaler_time = cls._normalize_time_text(data.get("inhaler_time") or "")
+        photo_attached = bool(data.get("photo_attached", False))
+        resolution_time = cls._normalize_time_text(data.get("resolution_time") or "")
+        other_meds = (data.get("other_meds") or "").strip()
+        special_notes = (data.get("special_notes") or "").strip()
+
+        # 선택된 증상 라벨 수집 (타임라인 미기재 시 요약 행 구성용 - 언급된 항목만)
+        checked_labels = []
+        label_map = [
+            ("skin_rash", "두드러기/발진"),
+            ("skin_pruritus", "가려움"),
+            ("skin_flushing", "화끈거림"),
+            ("skin_angioedema", "붓기(부종·따가움)"),
+            ("resp_dyspnea", "숨참/거친 숨"),
+            ("resp_wheezing", "쌕쌕거림"),
+            ("resp_stridor", "목 조임/쉰 목소리"),
+            ("resp_cough", "기침/재채기"),
+            ("card_dizziness", "어지러움"),
+            ("card_visual_loss", "시야 흐림/소실"),
+            ("card_headache", "두통"),
+            ("card_syncope", "정신 혼미/실신감"),
+            ("gi_pain", "복통"),
+            ("gi_vomiting", "메스꺼움/구토"),
+            ("gi_diarrhea", "설사"),
+        ]
+        for k, lbl in label_map:
+            if sym.get(k):
+                checked_labels.append(lbl)
+
+        if not timeline_rows:
+            sym_summary = ", ".join(checked_labels) if checked_labels else (special_notes or "증상 발현")
+            resp_parts = []
+            if epinephrine_used:
+                resp_parts.append(f"에피네프린 투여{f' ({epinephrine_time})' if epinephrine_time else ''}")
+            if inhaler_used:
+                resp_parts.append(f"천식 흡입기 사용{f' ({inhaler_time})' if inhaler_time else ''}")
+            if other_meds:
+                resp_parts.append(f"복용 약물: {other_meds}")
+            if resolution_time:
+                resp_parts.append(f"{resolution_time}경 안정/소실")
+            resp_summary = "<br>".join(f"• {p}" for p in resp_parts) if resp_parts else "• 휴식 및 경과 관찰"
+            timeline_rows.append(f"| **{onset_time or '발생시각'}** | • {sym_summary} | {resp_summary} |")
+
+        # 추정 유발 요인 및 보조 인자 조립
+        if meal_desc and allergens:
+            suspected = f"{meal_desc} ({', '.join(allergens)} 포함)"
+        elif meal_desc:
+            suspected = meal_desc
+        elif allergens:
+            suspected = f"{', '.join(allergens)} 함유 음식 추정"
+        else:
+            suspected = "(미기재)"
+
+        cofactor_parts = []
+        if activity_desc:
+            cofactor_parts.append(activity_desc)
+        for c in cofactors:
+            if c not in activity_desc:
+                cofactor_parts.append(c)
+        cofactor_str = ", ".join(cofactor_parts) if cofactor_parts else "(특이 보조인자 미기재)"
+
+        # 사전 섭취/활동 이력 라인
+        pre_lines = []
+        if meal_desc or meal_time or allergens:
+            meal_text = meal_desc or "식사/간식"
+            if allergens and not any(a in meal_text for a in allergens):
+                meal_text += f" ({', '.join(allergens)})"
+            pre_lines.append(f"* **{meal_time or '식사 시각 미기재'} (식사/간식):** {meal_text}")
+        else:
+            pre_lines.append("* **식사 시각 미기재 (식사/간식):** (기재 없음)")
+
+        if activity_desc or activity_time or cofactors:
+            act_text = activity_desc or (", ".join(cofactors) if cofactors else "활동")
+            pre_lines.append(f"* **{activity_time or '활동 시각 미기재'} (운동/활동):** {act_text}")
+        else:
+            pre_lines.append("* **활동 시각 미기재 (운동/활동):** (기재 없음)")
+
+        pre_lines.append(f"* **사전 복용 약물/호흡기:** {pre_meds or '(특이사항 없음)'}")
+
+        # 응급 조치 텍스트
+        epi_line = (
+            f"[x] 사용{f' (투여 시각: {epinephrine_time})' if epinephrine_time else ''} / [ ] 미사용"
+            if epinephrine_used
+            else "[ ] 사용 / [x] 미사용"
+        )
+        inh_line = (
+            f"[x] 사용{f' (사용 시각: {inhaler_time})' if inhaler_time else ''} / [ ] 미사용"
+            if inhaler_used
+            else "[ ] 사용 / [x] 미사용"
+        )
+        photo_line = "[x] 있음 / [ ] 없음" if photo_attached else "[ ] 있음 / [x] 없음"
+
+        note_parts = []
+        if other_meds:
+            note_parts.append(f"복용 약물: {other_meds}")
+        if special_notes:
+            note_parts.append(special_notes)
+        if not note_parts:
+            if meal_desc and activity_desc:
+                note_parts.append(f"{meal_desc} 섭취 및 {activity_desc} 후 증상 기록")
+            else:
+                note_parts.append("간편 템플릿으로 작성된 기록")
+
+        onset_display = f"{incident_date} {onset_time}경" if onset_time else incident_date
+
+        deterministic_md = f"""## 1. 기본 의료 프로필 (고정 정보)
+
+### 확정 진단 및 기저질환
+* **운동유발 음식의존성 아나필락시스 (확진):**
+  * 음식 섭취 직후 운동하거나, 운동 직후 음식을 섭취할 경우 급성으로 증상 발현
+  * **핵심 수칙:** 알레르기가 심하지 않은 음식이라도 섭취 후 운동 절대 금지 (반대의 경우도 동일)
+* **천식 (확진):** 호흡기(흡입기) 사용 필요
+
+### 알레르기 검사 결과
+* **총 알레르기 수치:** 1700
+* **주요 알레르겐 (검사 결과 및 주의사항):**
+  * **진드기:** 가장 심함
+  * **계란:** 2~3단계 수준
+  * **새우 (갑각류):** 2~3단계 수준
+  * **밀가루:** 약간 있음 (섭취 후 운동 시 두드러기 및 아나필락시스 유발 특히 주의)
+
+### 응급 및 상비 약물
+* **아나필락시스 응급 주사:** 에피네프린 자가주사제
+  * 제품명 / 용량: (처방전 확인 후 기입)
+  * 유효기간: YYYY-MM-DD
+* **천식 호흡기 (흡입기):**
+  * 제품명 / 용법: (처방전 확인 후 기입)
+* **기타 처방약:** {other_meds or '(복용 중인 약물명 기입)'}
+
+---
+
+## 2. 아나필락시스 증상 기록
+
+* **발생 일시:** {onset_display}
+* **추정 유발 요인:** {suspected}
+* **보조 인자:** {cofactor_str}
+* **사진 기록 여부:** {photo_line}
+
+### ① 발생 전 섭취 및 활동 이력 (발생 4~6시간 이내)
+{chr(10).join(pre_lines)}
+
+### ② 시간대별 증상 및 대처 경과
+| 시간 | 증상 및 상태 | 대처 및 경과 |
+| :--- | :--- | :--- |
+{chr(10).join(timeline_rows)}
+
+### ③ 계통별 증상 체크
+* **피부:** [{'x' if sym.get('skin_rash') else ' '}] 두드러기/발진  [{'x' if sym.get('skin_pruritus') else ' '}] 가려움  [{'x' if sym.get('skin_flushing') else ' '}] 화끈거림  [{'x' if sym.get('skin_angioedema') else ' '}] 붓기(부종·따가움)
+* **호흡기 (천식 주의):** [{'x' if sym.get('resp_dyspnea') else ' '}] 숨참/거친 숨  [{'x' if sym.get('resp_wheezing') else ' '}] 쌕쌕거림  [{'x' if sym.get('resp_stridor') else ' '}] 목 조임/쉰 목소리  [{'x' if sym.get('resp_cough') else ' '}] 기침/재채기
+* **심혈관/신경:** [{'x' if sym.get('card_dizziness') else ' '}] 어지러움  [{'x' if sym.get('card_visual_loss') else ' '}] 시야 흐림/소실  [{'x' if sym.get('card_headache') else ' '}] 두통  [{'x' if sym.get('card_syncope') else ' '}] 정신 혼미/실신감
+* **소화기:** [{'x' if sym.get('gi_pain') else ' '}] 복통  [{'x' if sym.get('gi_vomiting') else ' '}] 메스꺼움/구토  [{'x' if sym.get('gi_diarrhea') else ' '}] 설사
+
+### ④ 응급 조치 및 진료 참고 메모
+* **에피네프린 자가주사제 사용 여부:** {epi_line}
+* **천식 호흡기 사용 여부:** {inh_line}
+* **최종 증상 소실 시간:** {resolution_time or '(미기재)'}
+* **특이사항:** {' / '.join(note_parts)}
+""".strip()
+
+        # 사용자가 AI 문장 다듬기를 명시적으로 요청했고 API 키가 있을 때만 Gemini로 보정
+        key = api_key or os.environ.get("GEMINI_API_KEY")
+        if use_ai and key and len(key.strip()) > 10:
+            try:
+                structured_prompt = (
+                    "아래는 사용자가 간편 템플릿으로 직접 작성한 초안입니다. "
+                    "체크된 증상([x])과 약물/에피네프린 사용 여부는 절대 임의로 추가·삭제하지 말고, "
+                    "자연스러운 시간 표현과 임상 문장만 깔끔하게 다듬어 표준 마크다운으로 정리하십시오.\n\n"
+                    + deterministic_md
+                )
+                ai_md = cls._call_gemini_api(structured_prompt, incident_date, key.strip())
+                return {
+                    "source": "template_gemini_ai",
+                    "success": True,
+                    "markdown": ai_md
+                }
+            except Exception as e:
+                print(f"[Template Gemini AI polish failed, returning deterministic template]: {e}")
+
+        return {
+            "source": "template_engine",
+            "success": True,
+            "markdown": deterministic_md,
+            "note": "간편 템플릿 입력값으로 즉시 정확하게 생성되었습니다."
+        }
 
     @classmethod
     def convert(

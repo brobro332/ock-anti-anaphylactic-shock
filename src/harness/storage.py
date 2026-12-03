@@ -1038,6 +1038,122 @@ class StorageManager:
 
         avg_eff_hours = round(eff_hours_sum / len(logs), 1) if logs else 0.0
 
+        # 최근 14일 일별 식단·알레르겐 노출 추이 계산
+        today = datetime.now().date()
+        weekday_kr = ["월", "화", "수", "목", "금", "토", "일"]
+        daily_map: Dict[str, Dict[str, Any]] = {}
+        for offset in range(13, -1, -1):
+            d = today - timedelta(days=offset)
+            d_key = d.strftime("%Y-%m-%d")
+            daily_map[d_key] = {
+                "date": d_key,
+                "label": d.strftime("%m/%d"),
+                "weekday": weekday_kr[d.weekday()],
+                "is_today": (offset == 0),
+                "total_count": 0,
+                "allergen_count": 0,
+                "compound_count": 0,
+                "has_episode": d_key in episode_dates,
+                "status": "none",
+                "meals": []
+            }
+
+        safe_menu_counts = Counter()
+        caution_menu_counts = Counter()
+        caution_menu_algs: Dict[str, List[str]] = {}
+
+        for l in logs:
+            tags = l.get("allergen_tags") or []
+            cof_tags = l.get("cofactor_tags") or []
+            has_alg = len(tags) > 0
+            has_cof = len(cof_tags) > 0 or float(l.get("cofactor_buffer_hours") or 0.0) > 0
+            desc = (l.get("meal_desc") or "").strip()
+            if desc:
+                if has_alg:
+                    caution_menu_counts[desc] += 1
+                    if desc not in caution_menu_algs:
+                        caution_menu_algs[desc] = tags
+                else:
+                    safe_menu_counts[desc] += 1
+
+            rec_dt = self._parse_timestamp(l.get("recorded_at"))
+            d_key = rec_dt.strftime("%Y-%m-%d") if rec_dt else str(l.get("recorded_at") or "")[:10]
+            if d_key in daily_map:
+                entry = daily_map[d_key]
+                entry["total_count"] += 1
+                if has_alg:
+                    entry["allergen_count"] += 1
+                if has_alg and has_cof:
+                    entry["compound_count"] += 1
+                entry["meals"].append({
+                    "meal_type": l.get("meal_type") or "식사",
+                    "meal_desc": desc or "(메뉴 미기재)",
+                    "meal_time": l.get("meal_time") or "",
+                    "allergen_tags": tags,
+                    "cofactor_tags": cof_tags,
+                    "effective_safe_hours": round(float(l.get("effective_safe_hours") or l.get("safe_hours") or 4.0), 1)
+                })
+
+        daily_trend_14d = []
+        recorded_days_14d = 0
+        safe_days_14d = 0
+        for d_key in sorted(daily_map.keys()):
+            entry = daily_map[d_key]
+            if entry["total_count"] > 0:
+                recorded_days_14d += 1
+            if entry["has_episode"] or entry["compound_count"] > 0:
+                entry["status"] = "danger"
+            elif entry["allergen_count"] > 0:
+                entry["status"] = "caution"
+            elif entry["total_count"] > 0:
+                entry["status"] = "safe"
+                safe_days_14d += 1
+            else:
+                entry["status"] = "none"
+            daily_trend_14d.append(entry)
+
+        # 최근 연속 알레르겐 미포함(안전) 식사 수
+        streak_safe_meals = 0
+        for l in logs:
+            if len(l.get("allergen_tags") or []) == 0:
+                streak_safe_meals += 1
+            else:
+                break
+
+        safe_menus = [
+            {"meal_desc": name, "count": cnt}
+            for name, cnt in safe_menu_counts.most_common(6)
+        ]
+        caution_menus = [
+            {"meal_desc": name, "count": cnt, "allergen_tags": caution_menu_algs.get(name, [])}
+            for name, cnt in caution_menu_counts.most_common(6)
+        ]
+
+        # 맞춤형 식단 관리 인사이트 생성
+        insights = []
+        if not logs:
+            insights.append("식후 안전 타이머에 식사를 기록하면 최근 14일 안전 추이와 맞춤 식단 인사이트가 자동 분석됩니다.")
+        else:
+            if len(compound_risk_meals) > 0:
+                insights.append(
+                    f"알레르겐과 컨디션 보조인자가 겹친 복합 위험 식사가 {len(compound_risk_meals)}건 있습니다. 감기·생리·고피로·진통제 복용일에는 저위험 식사를 우선 선택하세요."
+                )
+            risky_mts = [m for m in meal_type_risk if m["total_count"] > 0 and m["allergen_count"] > 0]
+            if risky_mts:
+                top_mt = max(risky_mts, key=lambda x: (x["allergen_ratio"], x["allergen_count"]))
+                insights.append(
+                    f"'{top_mt['meal_type']}' 시간대의 알레르겐 포함률이 {top_mt['allergen_ratio']}%({top_mt['allergen_count']}/{top_mt['total_count']}회)로 가장 높습니다. 운동 전 {top_mt['meal_type']} 메뉴 선택에 특히 주의하세요."
+                )
+            if allergen_counts:
+                top_alg, top_alg_cnt = allergen_counts.most_common(1)[0]
+                insights.append(
+                    f"가장 자주 노출된 주의 알레르겐은 '{top_alg}'({top_alg_cnt}회)입니다. 외식 시 소스·튀김옷·육수 등 숨은 성분을 확인하세요."
+                )
+            if streak_safe_meals >= 3:
+                insights.append(
+                    f"최근 {streak_safe_meals}끼 연속으로 주요 알레르겐 없이 안전하게 식사를 관리 중입니다."
+                )
+
         return {
             "total_meals": len(logs),
             "allergen_free_count": allergen_free_count,
@@ -1046,6 +1162,13 @@ class StorageManager:
             "allergen_counts": dict(allergen_counts),
             "frequent_meals": frequent_meals,
             "correlated_meals": correlated_meals[:10],
+            "daily_trend_14d": daily_trend_14d,
+            "recorded_days_14d": recorded_days_14d,
+            "safe_days_14d": safe_days_14d,
+            "streak_safe_meals": streak_safe_meals,
+            "safe_menus": safe_menus,
+            "caution_menus": caution_menus,
+            "insights": insights[:3],
             "risk_patterns": {
                 "avg_effective_safe_hours": avg_eff_hours,
                 "compound_risk_count": len(compound_risk_meals),
@@ -1189,6 +1312,20 @@ class StorageManager:
             "episode_validations": episode_validations
         }
 
+    @classmethod
+    def _normalize_json_numbers(cls, obj: Any) -> Any:
+        """
+        Normalizes whole-number floats (e.g. 4.0 -> 4) recursively so SHA-256
+        checksums remain identical across Python and JavaScript JSON serializers.
+        """
+        if isinstance(obj, dict):
+            return {k: cls._normalize_json_numbers(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [cls._normalize_json_numbers(v) for v in obj]
+        if isinstance(obj, float) and obj.is_integer():
+            return int(obj)
+        return obj
+
     def export_full_backup_json(self, hist_dir: str = "hist") -> Dict[str, Any]:
         """Exports a complete, checksum-verified JSON backup bundle."""
         profile = self.get_patient_profile()
@@ -1219,7 +1356,7 @@ class StorageManager:
             "active_timer": self.get_active_timer()
         }
 
-        canonical = json.dumps(data_payload, ensure_ascii=False, sort_keys=True)
+        canonical = json.dumps(self._normalize_json_numbers(data_payload), ensure_ascii=False, sort_keys=True)
         checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
         return {
@@ -1247,9 +1384,12 @@ class StorageManager:
 
         checksum_matched = False
         if not errors:
-            canonical = json.dumps(payload["data"], ensure_ascii=False, sort_keys=True)
-            computed = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-            checksum_matched = (computed == payload.get("checksum_sha256"))
+            expected = payload.get("checksum_sha256")
+            canonical_norm = json.dumps(cls._normalize_json_numbers(payload["data"]), ensure_ascii=False, sort_keys=True)
+            computed_norm = hashlib.sha256(canonical_norm.encode("utf-8")).hexdigest()
+            canonical_raw = json.dumps(payload["data"], ensure_ascii=False, sort_keys=True)
+            computed_raw = hashlib.sha256(canonical_raw.encode("utf-8")).hexdigest()
+            checksum_matched = (expected == computed_norm or expected == computed_raw)
             if not checksum_matched:
                 errors.append("SHA-256 체크섬 불일치: 파일이 변조되었거나 손상되었습니다.")
 

@@ -1045,8 +1045,174 @@
     .med-badge-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
     .med-badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
 
+    /* ---------------- 14-DAY TREND, PRE-EXERCISE PLANNER & TEMPLATE CHIPS ---------------- */
+    .trend-14d-grid {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 5px;
+      margin: 10px 0;
+    }
+    .trend-day-tile {
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 3px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      background: #f8fafc;
+      color: #64748b;
+      user-select: none;
+    }
+    .trend-day-tile:hover { transform: translateY(-1px); border-color: #94a3b8; }
+    .trend-day-tile.trend-safe { background: #ecfdf5; border-color: #86efac; color: #065f46; }
+    .trend-day-tile.trend-caution { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .trend-day-tile.trend-danger { background: #fff1f2; border-color: #fca5a5; color: #9f1239; }
+    .trend-day-tile.selected { box-shadow: 0 0 0 2px var(--primary); border-color: var(--primary); }
+    .trend-day-date { font-size: 0.7rem; font-weight: 800; line-height: 1.2; }
+    .trend-day-wd { font-size: 0.66rem; opacity: 0.85; }
+    .trend-day-cnt { font-size: 0.72rem; font-weight: 800; margin-top: 3px; }
+    .trend-legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      align-items: center;
+    }
+    .trend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: -1px;
+    }
+    .trend-detail-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 0.82rem;
+    }
+    .insight-item {
+      background: #eff6ff;
+      border-left: 3px solid var(--primary);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: #1e3a8a;
+      margin-bottom: 6px;
+      line-height: 1.45;
+    }
+    .menu-tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .menu-tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .menu-tag-safe { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .menu-tag-caution { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+
+    .planner-result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .planner-box {
+      border-radius: 9px;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+    }
+    .planner-box.highlight-safe { background: #ecfdf5; border-color: #6ee7b7; }
+    .planner-box.highlight-danger { background: #fff1f2; border-color: #fca5a5; }
+    .planner-box.highlight-info { background: #eff6ff; border-color: #93c5fd; }
+    .planner-box-label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); }
+    .planner-box-value { font-size: 1.2rem; font-weight: 800; color: #0f172a; margin-top: 3px; }
+    .planner-box-sub { font-size: 0.73rem; color: #475569; margin-top: 3px; }
+
+    /* Flexible Template Memo UI */
+    .soft-guide-banner {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      border-left: 4px solid var(--purple);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      color: #4c1d95;
+      margin-bottom: 12px;
+      line-height: 1.45;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tpl-section {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .tpl-section-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #1e293b;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .chip-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+    .chip-btn.active { background: #ede9fe; border-color: #7c3aed; color: #5b21b6; font-weight: 700; }
+    .chip-btn.active-danger { background: #fee2e2; border-color: #dc2626; color: #991b1b; font-weight: 700; }
+    .chip-btn.active-warning { background: #fef3c7; border-color: #d97706; color: #92400e; font-weight: 700; }
+    .chip-btn.active-safe { background: #d1fae5; border-color: #059669; color: #065f46; font-weight: 700; }
+    .sym-system-row {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .sym-system-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .sym-system-label { font-size: 0.78rem; font-weight: 800; color: #334155; }
+    .tpl-timeline-row {
+      display: grid;
+      grid-template-columns: 115px 1fr 1fr auto;
+      gap: 6px;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+
     /* ---------------- RESPONSIVE / MOBILE UX (<= 900px) ---------------- */
     @media (max-width: 900px) {
+      .trend-14d-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+      .planner-result-grid { grid-template-columns: 1fr; }
+      .sym-system-row { grid-template-columns: 1fr; gap: 5px; }
+      .tpl-timeline-row { grid-template-columns: 1fr; }
       header.app-header {
         height: 56px;
         padding: 0 12px;
@@ -1362,10 +1528,13 @@
         <!-- Recent History Table (with Edit + Delete) -->
         <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="toggleTimerHistory()">
-              최근 식단/타이머 이력 (<span id="historyCount">0</span>건)
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('meals')">식단 전체 분석 보기</button>
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleTimerHistory()">
+                식단/타이머 이력 (<span id="historyCount">0</span>건)
+              </button>
+              <button type="button" id="btnToggleAllHistory" class="btn btn-outline btn-sm" style="display: none;" onclick="toggleShowAllTimerHistory()">전체 보기</button>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('meals')">식단 분석·사전 플래너 보기</button>
           </div>
           <div id="historyTableContainer" class="table-container" style="display: block;">
             <table class="data-table">
@@ -1478,55 +1647,133 @@
         </div>
       </div>
 
-      <!-- Full Searchable/Editable Meal Log Table -->
+      <!-- 14-Day Meal Safety Trend & Actionable Insights (Replaces redundant Full Meal Search/Edit table) -->
       <div class="card">
         <h2>
           <div class="card-title-left">
-            <span>전체 식단 기록 검색 및 수정</span>
+            <span>최근 14일 식단 안전 추이 및 나의 안전·주의 메뉴</span>
             <span class="has-tooltip">
               <span class="tooltip-icon">?</span>
               <span class="tooltip-content">
-                <strong>안전 시간 계산 기준</strong><br>
-                기본 슬라이더 시간 + 알레르겐(+1.0h) + 일일 컨디션 보조인자(+0.5h)가 합산 저장됩니다. [수정]을 눌러 항목을 변경하면 최종 안전 시간이 자동 재계산됩니다.
+                <strong>14일 안전 추이 안내</strong><br>
+                날짜 타일을 클릭하면 해당 날짜에 기록한 식단과 알레르겐·컨디션 가산 내역을 한눈에 확인할 수 있습니다. 식단 수정·삭제는 [식후 안전 타이머] 이력에서 바로 가능합니다.
               </span>
             </span>
           </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+            <span id="trendRecordedBadge" class="pill pill-info">14일 중 0일 기록</span>
+            <span id="trendStreakBadge" class="pill pill-safe">연속 안전 식사 0끼</span>
+          </div>
         </h2>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-          <input type="text" id="mealSearchInput" placeholder="메뉴명 검색..." style="flex: 1; min-width: 160px;" oninput="renderFilteredMealsTable()">
-          <select id="mealFilterType" style="width: 120px;" onchange="renderFilteredMealsTable()">
-            <option value="">전체 끼니</option>
-            <option value="아침">아침</option>
-            <option value="점심">점심</option>
-            <option value="저녁">저녁</option>
-            <option value="간식/야식">간식/야식</option>
-          </select>
-          <select id="mealFilterAllergen" style="width: 140px;" onchange="renderFilteredMealsTable()">
-            <option value="">전체 알레르겐</option>
-            <option value="밀가루">밀가루 포함</option>
-            <option value="새우">새우/갑각류 포함</option>
-            <option value="계란">계란 포함</option>
-            <option value="__NONE__">알레르겐 없음</option>
-          </select>
+
+        <div class="trend-legend">
+          <span><span class="trend-dot" style="background:#86efac;"></span>안전 식사만</span>
+          <span><span class="trend-dot" style="background:#fcd34d;"></span>알레르겐 노출</span>
+          <span><span class="trend-dot" style="background:#fca5a5;"></span>복합 위험 / 발작일</span>
+          <span><span class="trend-dot" style="background:#e2e8f0;"></span>기록 없음</span>
         </div>
-        <div class="table-container" style="max-height: 360px;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>기록일시</th>
-                <th>끼니</th>
-                <th>식단 메뉴</th>
-                <th>식사 시각</th>
-                <th>안전 시간</th>
-                <th>알레르겐</th>
-                <th>관리</th>
-              </tr>
-            </thead>
-            <tbody id="fullMealsTableBody">
-              <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">기록이 없습니다.</td></tr>
-            </tbody>
-          </table>
+
+        <div id="trend14dGrid" class="trend-14d-grid"></div>
+        <div id="trendDayDetailPanel" class="trend-detail-panel" style="color: var(--text-muted);">
+          날짜를 클릭하면 해당 날짜의 식단 요약이 표시됩니다.
         </div>
+
+        <div id="mealInsightsBox" style="margin-top: 12px;"></div>
+
+        <div class="grid-2" style="margin-top: 12px; gap: 12px;">
+          <div class="condition-group" style="margin-bottom: 0;">
+            <div class="condition-title" style="color: #065f46; margin-bottom: 4px;">
+              <span>나의 저위험 안전 식단 (알레르겐 미포함)</span>
+            </div>
+            <div id="safeMenusBox" class="menu-tag-list">
+              <span style="font-size: 0.8rem; color: var(--text-muted);">아직 기록된 저위험 식단이 없습니다.</span>
+            </div>
+          </div>
+          <div class="condition-group" style="margin-bottom: 0;">
+            <div class="condition-title" style="color: #9a3412; margin-bottom: 4px;">
+              <span>주의 필요 식단 (알레르겐 포함 이력)</span>
+            </div>
+            <div id="cautionMenusBox" class="menu-tag-list">
+              <span style="font-size: 0.8rem; color: var(--text-muted);">알레르겐 포함 식단 이력이 없습니다.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pre-Exercise Meal Cutoff Planner (FDEIA Reverse Safety Simulator) -->
+      <div class="card">
+        <h2>
+          <div class="card-title-left">
+            <span>운동 전 식사 마감 역산 플래너 (FDEIA 사전 시뮬레이터)</span>
+            <span class="has-tooltip">
+              <span class="tooltip-icon">?</span>
+              <span class="tooltip-content">
+                <strong>식사 전 미리 계산해 보세요</strong><br>
+                예정된 춤·운동 시각을 기준으로 먹을 음식의 알레르겐과 오늘의 일일 컨디션(감기·생리·진통제·고피로)을 반영해 늦어도 몇 시까지 식사를 마쳐야 안전한지 역산합니다.
+              </span>
+            </span>
+          </div>
+          <span class="pill pill-info">식사 전 사전 점검</span>
+        </h2>
+
+        <div class="grid-2" style="gap: 14px;">
+          <div>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>예정된 운동 / 춤 시작 시각</label>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <input type="time" id="plannerExerciseTime" value="21:00" style="width: 135px;" oninput="updateMealCutoffPlanner()">
+                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('19:00')">19:00</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('20:00')">20:00</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('21:00')">21:00</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="setPlannerPreset('22:00')">22:00</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>기본 안전 간격 (기본 4.0시간)</label>
+              <div class="slider-container">
+                <input type="range" id="plannerBaseHours" min="2" max="6" step="0.5" value="4.0" oninput="updateMealCutoffPlanner()">
+                <span id="plannerBaseHoursVal" class="slider-val">4.0시간</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>섭취 예정 메뉴의 주의 알레르겐 (+1.0h)</label>
+              <div class="chip-group" style="margin-top: 4px;">
+                <button type="button" class="chip-btn" id="planAlgWheat" onclick="togglePlannerChip(this, 'active-warning')">밀가루</button>
+                <button type="button" class="chip-btn" id="planAlgShrimp" onclick="togglePlannerChip(this, 'active-danger')">새우/갑각류</button>
+                <button type="button" class="chip-btn" id="planAlgEgg" onclick="togglePlannerChip(this, 'active-warning')">계란</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="switch-label" style="margin-bottom: 0;">
+                <span>오늘 일일 컨디션 보조인자 반영 (+0.5h) <small id="plannerCofactorHint" style="color: var(--text-muted); font-weight: 500;"></small></span>
+                <input type="checkbox" id="plannerIncludeCofactor" onchange="updateMealCutoffPlanner()">
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="planner-result-grid">
+          <div class="planner-box highlight-safe">
+            <div class="planner-box-label">권장 식사 마감 시각</div>
+            <div id="plannerCutoffTime" class="planner-box-value" style="color: #065f46;">17:00 이전</div>
+            <div id="plannerCutoffSub" class="planner-box-sub">이 시각 전 식사 완료 시 안전</div>
+          </div>
+          <div class="planner-box highlight-danger">
+            <div class="planner-box-label">극위험 금지 구간 (-2.0h)</div>
+            <div id="plannerDangerStart" class="planner-box-value" style="color: #9f1239;">19:00 이후 금지</div>
+            <div class="planner-box-sub">이 시각 이후 섭취 시 운동 절대 금지</div>
+          </div>
+          <div class="planner-box highlight-info">
+            <div class="planner-box-label">적용 안전 간격</div>
+            <div id="plannerEffectiveGap" class="planner-box-value" style="color: var(--primary);">4.0시간</div>
+            <div id="plannerGapBreakdown" class="planner-box-sub">기본 4.0h</div>
+          </div>
+        </div>
+
+        <div id="plannerHiddenTipsBox" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; padding: 9px 12px; font-size: 0.81rem; color: #92400e; line-height: 1.48;"></div>
       </div>
     </section>
 
@@ -1742,40 +1989,208 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- VIEW 5: 카톡 메모 AI 변환기 (환자 모드) -->
+    <!-- VIEW 5: 카톡 메모 AI 기록기 (간편 템플릿 기본 + 자유 자연어 메모) -->
     <!-- ========================================================================= -->
     <section id="view-memo" class="view-pane">
       <div class="card" style="border: 1.5px solid var(--purple);">
         <h2>
           <div class="card-title-left">
-            <span>카톡 메모 AI 임상 기록 변환기</span>
-            <span class="badge" style="background: #ede9fe; color: #5b21b6;">Gemini AI 연동</span>
+            <span>카톡 메모 AI 임상 기록기</span>
+            <span class="badge" style="background: #ede9fe; color: #5b21b6;">템플릿 + Gemini AI</span>
           </div>
-          <span class="badge" style="background: #f1f5f9; color: #475569;">.env API 키 자동 적용</span>
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyKakaoTemplateText()">카톡용 빈 양식 복사</button>
+          </div>
         </h2>
-        <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;">
-          발생 당시 상황을 카카오톡 메모처럼 자유롭게 입력하면 의사 제출용 표준 임상 마크다운 양식으로 자동 구조화합니다.
-        </p>
 
-        <div class="form-group" style="max-width: 220px;">
-          <label>발생 일자</label>
-          <input type="date" id="memoDateInput">
+        <!-- Mode Switcher: Template (Default / Recommended) vs Free Natural Language -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <div class="segmented-tabs">
+            <button type="button" id="memoModeBtnTemplate" class="seg-btn active" onclick="switchMemoMode('template')">간편 템플릿 기록 (추천 · 기본)</button>
+            <button type="button" id="memoModeBtnFree" class="seg-btn" onclick="switchMemoMode('free')">자유 자연어 메모 (카톡 붙여넣기)</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label style="margin: 0; font-size: 0.8rem; color: var(--text-muted);">발생 일자</label>
+            <input type="date" id="memoDateInput" style="width: 155px; padding: 6px 9px;">
+          </div>
         </div>
 
-        <div class="form-group">
-          <label>자연어 메모 작성 (시간대별 섭취 음식, 운동, 증상, 복용 약물 등)</label>
-          <textarea id="memoTextInput" placeholder="예시:&#10;7-8시- 햄버거세트(치킨버거, 감자튀김, 사이다) 먹음&#10;8시 반~9시- 30분 가량 땀흘리며 춤 연습&#10;9시 10분- 몸 화끈거림, 얼굴 발진, 숨 거칠어짐, 어지러움, 시야 흐림&#10;10시- 일어나면 시야가 안 보여 소파에 누워 진정함"></textarea>
+        <!-- ==================== MODE A: 간편 템플릿 기록 (기본) ==================== -->
+        <div id="memoTemplatePane">
+          <div class="soft-guide-banner">
+            <span>
+              <strong>부담 없이 기억나는 항목만 채우세요.</strong> 필수 칸이 없으며, 비워 둔 항목은 자동으로 깔끔하게 정리됩니다.
+            </span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="prefillTemplateFromTimer()">최근 식단 불러오기</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="prefillTemplateFromCondition()">오늘 컨디션 불러오기</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="resetMemoTemplateForm()">초기화</button>
+            </div>
+          </div>
+
+          <!-- 1. 대략적 시각 & 식사/활동 -->
+          <div class="tpl-section">
+            <div class="tpl-section-title">
+              <span>1. 언제, 무엇을 먹고 어떤 활동을 했나요? <span class="badge-opt">선택 · 자유 입력</span></span>
+            </div>
+            <div class="grid-3" style="gap: 10px; margin-bottom: 10px;">
+              <div>
+                <label style="font-size: 0.78rem;">최초 증상 시작 시각</label>
+                <input type="text" id="tplOnsetTime" placeholder="예: 21:10 또는 저녁 9시쯤">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem;">식사 시각</label>
+                <input type="text" id="tplMealTime" placeholder="예: 19:00 ~ 20:00">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem;">운동/활동 시각</label>
+                <input type="text" id="tplActivityTime" placeholder="예: 20:30 ~ 21:00">
+              </div>
+            </div>
+
+            <div class="grid-2" style="gap: 10px;">
+              <div>
+                <label style="font-size: 0.78rem;">먹은 음식 / 간식</label>
+                <input type="text" id="tplMealDesc" placeholder="예: 치킨버거 세트, 감자튀김">
+                <div class="chip-group" style="margin-top: 6px;" id="tplAllergenChips">
+                  <button type="button" class="chip-btn" data-val="밀가루" onclick="toggleTplChip(this, 'active-warning')">밀가루</button>
+                  <button type="button" class="chip-btn" data-val="새우(갑각류)" onclick="toggleTplChip(this, 'active-danger')">새우/갑각류</button>
+                  <button type="button" class="chip-btn" data-val="계란" onclick="toggleTplChip(this, 'active-warning')">계란</button>
+                  <button type="button" class="chip-btn" data-val="견과/기타" onclick="toggleTplChip(this, 'active')">기타 의심음식</button>
+                </div>
+              </div>
+              <div>
+                <label style="font-size: 0.78rem;">운동 / 활동 및 컨디션 보조인자</label>
+                <input type="text" id="tplActivityDesc" placeholder="예: 30분 땀 흘리며 춤 연습">
+                <div class="chip-group" style="margin-top: 6px;" id="tplCofactorChips">
+                  <button type="button" class="chip-btn" data-val="식후 운동/땀" onclick="toggleTplChip(this, 'active')">운동·땀</button>
+                  <button type="button" class="chip-btn" data-val="감기/발열" onclick="toggleTplChip(this, 'active-warning')">감기/발열</button>
+                  <button type="button" class="chip-btn" data-val="생리 주기" onclick="toggleTplChip(this, 'active-warning')">생리</button>
+                  <button type="button" class="chip-btn" data-val="NSAIDs 복용" onclick="toggleTplChip(this, 'active-danger')">진통제(NSAIDs)</button>
+                  <button type="button" class="chip-btn" data-val="피로/수면부족" onclick="toggleTplChip(this, 'active')">피로/수면부족</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 나타난 증상 가볍게 체크 -->
+          <div class="tpl-section">
+            <div class="tpl-section-title">
+              <span>2. 나타난 증상을 가볍게 눌러주세요 <span class="badge-opt">해당되는 것만</span></span>
+              <span id="tplSymptomCountBadge" class="pill pill-neutral">0개 선택</span>
+            </div>
+
+            <div class="sym-system-row">
+              <div class="sym-system-label">피부</div>
+              <div class="chip-group">
+                <button type="button" class="chip-btn" data-sym="skin_rash" onclick="toggleSymptomChip(this)">두드러기/발진</button>
+                <button type="button" class="chip-btn" data-sym="skin_pruritus" onclick="toggleSymptomChip(this)">가려움</button>
+                <button type="button" class="chip-btn" data-sym="skin_flushing" onclick="toggleSymptomChip(this)">화끈거림</button>
+                <button type="button" class="chip-btn" data-sym="skin_angioedema" onclick="toggleSymptomChip(this)">붓기(부종·따가움)</button>
+              </div>
+            </div>
+
+            <div class="sym-system-row">
+              <div class="sym-system-label">호흡기 (천식)</div>
+              <div class="chip-group">
+                <button type="button" class="chip-btn" data-sym="resp_dyspnea" onclick="toggleSymptomChip(this)">숨참/거친 숨</button>
+                <button type="button" class="chip-btn" data-sym="resp_wheezing" onclick="toggleSymptomChip(this)">쌕쌕거림</button>
+                <button type="button" class="chip-btn" data-sym="resp_stridor" onclick="toggleSymptomChip(this)">목 조임/쉰 목소리</button>
+                <button type="button" class="chip-btn" data-sym="resp_cough" onclick="toggleSymptomChip(this)">기침/재채기</button>
+              </div>
+            </div>
+
+            <div class="sym-system-row">
+              <div class="sym-system-label">심혈관 / 신경</div>
+              <div class="chip-group">
+                <button type="button" class="chip-btn" data-sym="card_dizziness" onclick="toggleSymptomChip(this)">어지러움</button>
+                <button type="button" class="chip-btn" data-sym="card_visual_loss" onclick="toggleSymptomChip(this)">시야 흐림/소실</button>
+                <button type="button" class="chip-btn" data-sym="card_headache" onclick="toggleSymptomChip(this)">두통</button>
+                <button type="button" class="chip-btn" data-sym="card_syncope" onclick="toggleSymptomChip(this)">정신 혼미/실신감</button>
+              </div>
+            </div>
+
+            <div class="sym-system-row">
+              <div class="sym-system-label">소화기</div>
+              <div class="chip-group">
+                <button type="button" class="chip-btn" data-sym="gi_pain" onclick="toggleSymptomChip(this)">복통</button>
+                <button type="button" class="chip-btn" data-sym="gi_vomiting" onclick="toggleSymptomChip(this)">메스꺼움/구토</button>
+                <button type="button" class="chip-btn" data-sym="gi_diarrhea" onclick="toggleSymptomChip(this)">설사</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 시간대별 경과 메모 (선택 · 행 추가) -->
+          <div class="tpl-section">
+            <div class="tpl-section-title">
+              <span>3. 시간대별 경과 메모 <span class="badge-opt">선택 · 안 써도 OK</span></span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="addTemplateTimelineRow()">+ 시간대 추가</button>
+            </div>
+            <div id="tplTimelineContainer"></div>
+          </div>
+
+          <!-- 4. 응급 조치 & 한 줄 메모 -->
+          <div class="tpl-section">
+            <div class="tpl-section-title">
+              <span>4. 대처 및 참고 메모 <span class="badge-opt">선택</span></span>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;">
+              <button type="button" class="chip-btn" id="tplBtnEpi" onclick="toggleEmergencyChip('epi')">에피네프린 사용함</button>
+              <input type="text" id="tplEpiTime" placeholder="투여 시각 (예: 21:20)" style="width: 145px; padding: 5px 8px; font-size: 0.8rem; display: none;">
+
+              <button type="button" class="chip-btn" id="tplBtnInhaler" onclick="toggleEmergencyChip('inhaler')">천식 흡입기 사용함</button>
+              <input type="text" id="tplInhalerTime" placeholder="사용 시각 (예: 21:25)" style="width: 145px; padding: 5px 8px; font-size: 0.8rem; display: none;">
+
+              <button type="button" class="chip-btn" id="tplBtnPhoto" onclick="toggleTplChip(this, 'active-safe')">증상 사진 찍어둠</button>
+            </div>
+            <div class="grid-3" style="gap: 10px;">
+              <div>
+                <label style="font-size: 0.78rem;">복용한 약물 (항히스타민제 등)</label>
+                <input type="text" id="tplOtherMeds" placeholder="예: 에피니온 정 1알">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem;">증상 진정/소실 시각</label>
+                <input type="text" id="tplResolutionTime" placeholder="예: 23:00경 또는 휴식 후 안정">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem;">한 줄 특이사항</label>
+                <input type="text" id="tplSpecialNotes" placeholder="예: 소파에 누워 다리 올리고 진정함">
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-safe" style="flex: 2; min-width: 200px;" onclick="convertTemplateMemo(this, false)">
+              템플릿으로 표준 임상 기록 생성
+            </button>
+            <button type="button" class="btn btn-ai" style="flex: 1; min-width: 180px;" onclick="convertTemplateMemo(this, true)">
+              AI 문장 다듬기 포함 생성
+            </button>
+          </div>
         </div>
 
-        <button class="btn btn-ai" style="width: 100%;" onclick="convertMemo(this)">표준 임상 템플릿으로 자동 변환</button>
+        <!-- ==================== MODE B: 자유 자연어 메모 (카톡 붙여넣기) ==================== -->
+        <div id="memoFreePane" style="display: none;">
+          <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 10px;">
+            이미 카카오톡이나 메모장에 적어 둔 일기형 텍스트가 있다면 그대로 붙여넣어 주세요. AI(또는 로컬 규칙 엔진)가 표준 임상 양식으로 자동 구조화합니다.
+          </p>
 
-        <div id="memoResultArea" style="display: none; margin-top: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <label style="margin: 0; color: #0f172a;">변환된 표준 임상 마크다운 미리보기 (수정 가능)</label>
+          <div class="form-group">
+            <label>자연어 메모 작성 (시간대별 섭취 음식, 운동, 증상, 복용 약물 등)</label>
+            <textarea id="memoTextInput" placeholder="예시:&#10;7-8시- 햄버거세트(치킨버거, 감자튀김, 사이다) 먹음&#10;8시 반~9시- 30분 가량 땀흘리며 춤 연습&#10;9시 10분- 몸 화끈거림, 얼굴 발진, 숨 거칠어짐, 어지러움, 시야 흐림&#10;10시- 일어나면 시야가 안 보여 소파에 누워 진정함"></textarea>
+          </div>
+
+          <button type="button" class="btn btn-ai" style="width: 100%;" onclick="convertMemo(this)">표준 임상 템플릿으로 자동 변환</button>
+        </div>
+
+        <!-- ==================== 공통 미리보기 및 저장 영역 ==================== -->
+        <div id="memoResultArea" style="display: none; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+            <label style="margin: 0; color: #0f172a;">변환된 표준 임상 마크다운 미리보기 (직접 수정 가능)</label>
             <span id="conversionSourceBadge" class="badge" style="background: #e2e8f0; color: #334155;"></span>
           </div>
-          <textarea id="convertedMarkdownPreview" style="min-height: 220px; font-family: monospace; font-size: 0.84rem;"></textarea>
-          <button class="btn btn-safe" style="margin-top: 8px;" onclick="saveConvertedEpisode()">
+          <textarea id="convertedMarkdownPreview" style="min-height: 230px; font-family: monospace; font-size: 0.84rem;"></textarea>
+          <button type="button" class="btn btn-safe" style="margin-top: 8px;" onclick="saveConvertedEpisode()">
             hist/YYYYMMDD.md 저장 및 DB 적재
           </button>
         </div>
@@ -1967,6 +2382,10 @@
   let currentRole = localStorage.getItem('sentinel_user_role') || 'patient';
   let activeTabId = localStorage.getItem('sentinel_active_tab') || 'timer';
   let cachedTimerHistory = [];
+  let showAllTimerHistory = false;
+  let cachedDailyTrend14d = [];
+  let selectedTrendDate = null;
+  let currentMemoMode = 'template'; // 'template' (default) | 'free'
   let editingHistoryId = null;
   let uploadedBackupPayload = null;
 
@@ -2105,6 +2524,7 @@
     } else if (tabId === 'meals') {
       loadTimerHistory();
       loadMealAnalytics();
+      syncPlannerCofactorFromTracker();
     } else if (tabId === 'condition') {
       loadConditionHistory();
     } else if (tabId === 'system') {
@@ -2737,6 +3157,11 @@
     el.style.display = (el.style.display === 'none') ? 'block' : 'none';
   }
 
+  function toggleShowAllTimerHistory() {
+    showAllTimerHistory = !showAllTimerHistory;
+    renderTimerHistoryTable();
+  }
+
   function loadTimerHistory() {
     fetch('/api/timer/history?limit=100')
       .then(r => r.json())
@@ -2745,7 +3170,6 @@
         document.getElementById('historyCount').innerText = cachedTimerHistory.length;
         document.getElementById('navMealsBadge').innerText = cachedTimerHistory.length;
         renderTimerHistoryTable();
-        renderFilteredMealsTable();
       }).catch(() => {});
   }
 
@@ -2815,23 +3239,6 @@
       : '<span style="color:var(--text-muted);">없음</span>';
     const safetyHtml = formatSafetyHoursCell(l);
 
-    if (tablePrefix === 'full') {
-      return `
-        <tr>
-          <td style="white-space:nowrap;">${escapeHtml(recDate)}</td>
-          <td><span class="pill pill-neutral">${escapeHtml(l.meal_type || '식사')}</span></td>
-          <td>${escapeHtml(l.meal_desc || '-')}</td>
-          <td style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
-          <td>${safetyHtml}</td>
-          <td>${algHtml}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn-sm-edit" onclick="startHistoryRowEdit(${l.id}, 'full')">수정</button>
-            <button class="btn-sm-del" onclick="deleteTimerHistory(${l.id})">삭제</button>
-          </td>
-        </tr>
-      `;
-    }
-
     return `
       <tr>
         <td style="white-space:nowrap;">${escapeHtml(recDate)}</td>
@@ -2849,23 +3256,36 @@
 
   function renderTimerHistoryTable() {
     const tbody = document.getElementById('historyTableBody');
+    const toggleAllBtn = document.getElementById('btnToggleAllHistory');
+    if (toggleAllBtn) {
+      if (cachedTimerHistory.length > 15) {
+        toggleAllBtn.style.display = 'inline-flex';
+        toggleAllBtn.innerText = showAllTimerHistory ? '최근 15건만 보기' : `전체 ${cachedTimerHistory.length}건 보기`;
+      } else {
+        toggleAllTimerHistoryBtnHide(toggleAllBtn);
+      }
+    }
     if (!cachedTimerHistory.length) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">이력이 없습니다.</td></tr>';
       return;
     }
-    tbody.innerHTML = cachedTimerHistory.slice(0, 15).map(l => renderMealHistoryRow(l, 'timer')).join('');
+    const list = showAllTimerHistory ? cachedTimerHistory : cachedTimerHistory.slice(0, 15);
+    tbody.innerHTML = list.map(l => renderMealHistoryRow(l, 'timer')).join('');
+  }
+
+  function toggleAllTimerHistoryBtnHide(btn) {
+    btn.style.display = 'none';
+    showAllTimerHistory = false;
   }
 
   function startHistoryRowEdit(id, prefix) {
     editingHistoryId = `${prefix}_${id}`;
-    if (prefix === 'timer') renderTimerHistoryTable();
-    else renderFilteredMealsTable();
+    renderTimerHistoryTable();
   }
 
   function cancelHistoryRowEdit() {
     editingHistoryId = null;
     renderTimerHistoryTable();
-    renderFilteredMealsTable();
   }
 
   function saveHistoryRowEdit(id, prefix) {
@@ -3053,68 +3473,195 @@
             </div>
           `).join('');
         }
+
+        // 최근 14일 식단 안전 추이 + 맞춤 인사이트 + 나의 안전/주의 메뉴
+        cachedDailyTrend14d = data.daily_trend_14d || [];
+        const recDays = data.recorded_days_14d || 0;
+        const streakSafe = data.streak_safe_meals || 0;
+        const recBadge = document.getElementById('trendRecordedBadge');
+        const streakBadge = document.getElementById('trendStreakBadge');
+        if (recBadge) recBadge.innerText = `14일 중 ${recDays}일 기록`;
+        if (streakBadge) streakBadge.innerText = `연속 안전 식사 ${streakSafe}끼`;
+
+        if (!selectedTrendDate || !cachedDailyTrend14d.some(d => d.date === selectedTrendDate)) {
+          const lastRecorded = [...cachedDailyTrend14d].reverse().find(d => d.total_count > 0);
+          selectedTrendDate = lastRecorded ? lastRecorded.date : (cachedDailyTrend14d.length ? cachedDailyTrend14d[cachedDailyTrend14d.length - 1].date : null);
+        }
+        renderDailyTrend14d();
+
+        const insights = data.insights || [];
+        const insightsBox = document.getElementById('mealInsightsBox');
+        if (insightsBox) {
+          insightsBox.innerHTML = insights.map(txt => `<div class="insight-item">${escapeHtml(txt)}</div>`).join('');
+        }
+
+        const safeMenus = data.safe_menus || [];
+        const safeBox = document.getElementById('safeMenusBox');
+        if (safeBox) {
+          safeBox.innerHTML = safeMenus.length
+            ? safeMenus.map(m => `<span class="menu-tag menu-tag-safe">${escapeHtml(m.meal_desc)} <strong>${m.count}회</strong></span>`).join('')
+            : '<span style="font-size: 0.8rem; color: var(--text-muted);">아직 기록된 저위험 식단이 없습니다.</span>';
+        }
+
+        const cautionMenus = data.caution_menus || [];
+        const cautionBox = document.getElementById('cautionMenusBox');
+        if (cautionBox) {
+          cautionBox.innerHTML = cautionMenus.length
+            ? cautionMenus.map(m => {
+                const algTxt = (m.allergen_tags || []).length ? ` (${m.allergen_tags.join(', ')})` : '';
+                return `<span class="menu-tag menu-tag-caution">${escapeHtml(m.meal_desc)}${escapeHtml(algTxt)} <strong>${m.count}회</strong></span>`;
+              }).join('')
+            : '<span style="font-size: 0.8rem; color: var(--text-muted);">알레르겐 포함 식단 이력이 없습니다.</span>';
+        }
       }).catch(() => {});
   }
 
-  function renderFilteredMealsTable() {
-    const tbody = document.getElementById('fullMealsTableBody');
-    if (!tbody) return;
-    const kw = (document.getElementById('mealSearchInput')?.value || '').trim().toLowerCase();
-    const fType = document.getElementById('mealFilterType')?.value || '';
-    const fAlg = document.getElementById('mealFilterAllergen')?.value || '';
-
-    const filtered = cachedTimerHistory.filter(l => {
-      if (kw && !(l.meal_desc || '').toLowerCase().includes(kw)) return false;
-      if (fType && l.meal_type !== fType) return false;
-      const tags = l.allergen_tags || [];
-      if (fAlg === '__NONE__' && tags.length > 0) return false;
-      if (fAlg && fAlg !== '__NONE__' && !tags.includes(fAlg)) return false;
-      return true;
-    });
-
-    if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">조건에 맞는 식단 기록이 없습니다.</td></tr>';
+  function renderDailyTrend14d() {
+    const grid = document.getElementById('trend14dGrid');
+    if (!grid) return;
+    if (!cachedDailyTrend14d.length) {
+      grid.innerHTML = '';
       return;
     }
-    tbody.innerHTML = filtered.map(l => {
-      // full table has 7 cols; reuse editor with colspan handling
-      if (editingHistoryId === `full_${l.id}`) {
-        const tags = l.allergen_tags || [];
-        const cofTags = l.cofactor_tags || [];
-        const recDate = l.recorded_at ? String(l.recorded_at).slice(5, 16).replace('T', ' ') : '-';
-        return `
-          <tr style="background:#eff6ff;">
-            <td>${escapeHtml(recDate)}</td>
-            <td>
-              <select id="edType_full_${l.id}" style="width:90px; padding:4px; font-size:0.78rem;">
-                ${['아침','점심','저녁','간식/야식'].map(t => `<option value="${t}" ${l.meal_type===t?'selected':''}>${t}</option>`).join('')}
-              </select>
-            </td>
-            <td><input type="text" id="edDesc_full_${l.id}" value="${escapeHtml(l.meal_desc || '')}" style="padding:4px 6px; font-size:0.78rem;"></td>
-            <td><input type="time" id="edTime_full_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:100px; padding:4px; font-size:0.78rem;"></td>
-            <td>
-              <input type="number" step="0.5" min="2" max="6" id="edHrs_full_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;" title="기본 안전 시간">
-              <div style="margin-top:3px; white-space:nowrap;">
-                <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edCold_full_${l.id}" ${cofTags.includes('감기')?'checked':''}>감기</label>
-                <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edPeriod_full_${l.id}" ${cofTags.includes('생리')?'checked':''}>생리</label>
-                <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edNsaids_full_${l.id}" ${cofTags.includes('NSAIDs')?'checked':''}>NSAIDs</label>
-                <label style="display:inline-flex; font-size:0.7rem;"><input type="checkbox" id="edFatigue_full_${l.id}" ${cofTags.includes('고피로')?'checked':''}>고피로</label>
-              </div>
-            </td>
-            <td style="white-space:nowrap;">
-              <label style="display:inline-flex; margin-right:5px; font-size:0.75rem;"><input type="checkbox" id="edW_full_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
-              <label style="display:inline-flex; margin-right:5px; font-size:0.75rem;"><input type="checkbox" id="edS_full_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
-              <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edE_full_${l.id}" ${tags.includes('계란')?'checked':''}>계란</label>
-            </td>
-            <td style="white-space:nowrap;">
-              <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="saveHistoryRowEdit(${l.id}, 'full')">저장</button>
-              <button class="btn-sm-del" style="background:#e2e8f0; color:#334155;" onclick="cancelHistoryRowEdit()">취소</button>
-            </td>
-          </tr>
-        `;
-      }
-      return renderMealHistoryRow(l, 'full');
+    grid.innerHTML = cachedDailyTrend14d.map(d => {
+      const cls = `trend-${d.status || 'none'}`;
+      const selCls = (d.date === selectedTrendDate) ? 'selected' : '';
+      const cntTxt = d.total_count > 0 ? `${d.total_count}식` : '-';
+      return `
+        <div class="trend-day-tile ${cls} ${selCls}" onclick="selectTrendDay('${d.date}')" title="${escapeHtml(d.date)} (${escapeHtml(d.weekday)})">
+          <div class="trend-day-date">${escapeHtml(d.label)}</div>
+          <div class="trend-day-wd">${escapeHtml(d.weekday)}${d.is_today ? '·오늘' : ''}</div>
+          <div class="trend-day-cnt">${cntTxt}</div>
+        </div>
+      `;
     }).join('');
+    renderSelectedTrendDetail();
+  }
+
+  function selectTrendDay(dateStr) {
+    selectedTrendDate = dateStr;
+    renderDailyTrend14d();
+  }
+
+  function renderSelectedTrendDetail() {
+    const panel = document.getElementById('trendDayDetailPanel');
+    if (!panel) return;
+    const day = cachedDailyTrend14d.find(d => d.date === selectedTrendDate);
+    if (!day) {
+      panel.innerHTML = '<span style="color: var(--text-muted);">날짜를 클릭하면 해당 날짜의 식단 요약이 표시됩니다.</span>';
+      return;
+    }
+    const header = `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+      <strong style="color:#0f172a;">${escapeHtml(day.date)} (${escapeHtml(day.weekday)}요일) 식단 요약</strong>
+      <span style="font-size:0.75rem; color:var(--text-muted);">총 ${day.total_count}식 · 알레르겐 포함 ${day.allergen_count}식${day.compound_count > 0 ? ` · 복합위험 ${day.compound_count}식` : ''}${day.has_episode ? ' · 발작 기록일' : ''}</span>
+    </div>`;
+    if (!day.meals || !day.meals.length) {
+      panel.innerHTML = header + '<div style="color:var(--text-muted);">이 날짜에 기록된 식단이 없습니다.</div>';
+      return;
+    }
+    const itemsHtml = day.meals.map(m => {
+      const algPills = (m.allergen_tags || []).length
+        ? m.allergen_tags.map(t => `<span class="pill pill-danger" style="margin-left:3px;">${escapeHtml(t)}</span>`).join('')
+        : '<span class="pill pill-safe" style="margin-left:3px;">안전</span>';
+      const cofTxt = (m.cofactor_tags || []).length ? ` · 컨디션(${m.cofactor_tags.join(', ')})` : '';
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding:4px 0; border-top:1px dashed #e2e8f0;">
+          <div>
+            <strong>[${escapeHtml(m.meal_type)}]</strong> ${escapeHtml(m.meal_desc)}
+            <span style="color:var(--text-muted); font-size:0.76rem; margin-left:4px;">(${escapeHtml(m.meal_time || '-')})</span>
+            ${algPills}
+          </div>
+          <span style="font-size:0.75rem; color:#334155;">적용 안전시간 <strong>${Number(m.effective_safe_hours).toFixed(1)}h</strong>${escapeHtml(cofTxt)}</span>
+        </div>
+      `;
+    }).join('');
+    panel.innerHTML = header + itemsHtml;
+  }
+
+  // ------------------ 운동 전 식사 마감 역산 플래너 (FDEIA 사전 시뮬레이터) ------------------
+  function setPlannerPreset(timeStr) {
+    const input = document.getElementById('plannerExerciseTime');
+    if (input) {
+      input.value = timeStr;
+      updateMealCutoffPlanner();
+    }
+  }
+
+  function togglePlannerChip(btn, activeClass) {
+    btn.classList.toggle(activeClass);
+    updateMealCutoffPlanner();
+  }
+
+  function syncPlannerCofactorFromTracker() {
+    const cofs = getSelectedCofactors();
+    const chk = document.getElementById('plannerIncludeCofactor');
+    const hint = document.getElementById('plannerCofactorHint');
+    if (chk) chk.checked = cofs.length > 0;
+    if (hint) hint.innerText = cofs.length ? `(감지됨: ${cofs.join(', ')})` : '(현재 안정)';
+    updateMealCutoffPlanner();
+  }
+
+  function formatMinutesAsClock(totalMins) {
+    let dayPrefix = '';
+    let mins = Math.round(totalMins);
+    while (mins < 0) {
+      mins += 1440;
+      dayPrefix = '전날 ';
+    }
+    mins = mins % 1440;
+    const h = String(Math.floor(mins / 60)).padStart(2, '0');
+    const m = String(mins % 60).padStart(2, '0');
+    return `${dayPrefix}${h}:${m}`;
+  }
+
+  function updateMealCutoffPlanner() {
+    const timeVal = document.getElementById('plannerExerciseTime')?.value || '21:00';
+    const baseHours = parseFloat(document.getElementById('plannerBaseHours')?.value || '4.0');
+    const baseValEl = document.getElementById('plannerBaseHoursVal');
+    if (baseValEl) baseValEl.innerText = baseHours.toFixed(1) + '시간';
+
+    const hasWheat = document.getElementById('planAlgWheat')?.classList.contains('active-warning');
+    const hasShrimp = document.getElementById('planAlgShrimp')?.classList.contains('active-danger');
+    const hasEgg = document.getElementById('planAlgEgg')?.classList.contains('active-warning');
+    const hasAllergen = hasWheat || hasShrimp || hasEgg;
+    const hasCof = !!document.getElementById('plannerIncludeCofactor')?.checked;
+
+    const algBuf = hasAllergen ? 1.0 : 0.0;
+    const cofBuf = hasCof ? 0.5 : 0.0;
+    const effGap = baseHours + algBuf + cofBuf;
+
+    const [exH, exM] = timeVal.split(':').map(Number);
+    const exTotalMins = (exH || 0) * 60 + (exM || 0);
+    const cutoffStr = formatMinutesAsClock(exTotalMins - effGap * 60);
+    const dangerStartStr = formatMinutesAsClock(exTotalMins - 120);
+
+    const cutoffEl = document.getElementById('plannerCutoffTime');
+    const cutoffSubEl = document.getElementById('plannerCutoffSub');
+    const dangerEl = document.getElementById('plannerDangerStart');
+    const gapEl = document.getElementById('plannerEffectiveGap');
+    const breakdownEl = document.getElementById('plannerGapBreakdown');
+    if (cutoffEl) cutoffEl.innerText = `${cutoffStr} 이전`;
+    if (cutoffSubEl) cutoffSubEl.innerText = `${timeVal} 운동 기준, 이 시각 전 식사 완료 권장`;
+    if (dangerEl) dangerEl.innerText = `${dangerStartStr} 이후 금지`;
+    if (gapEl) gapEl.innerText = `${effGap.toFixed(1)}시간`;
+
+    const parts = [`기본 ${baseHours.toFixed(1)}h`];
+    if (algBuf > 0) parts.push('알레르겐 +1.0h');
+    if (cofBuf > 0) parts.push('컨디션 +0.5h');
+    if (breakdownEl) breakdownEl.innerText = parts.join(' + ');
+
+    const tipsBox = document.getElementById('plannerHiddenTipsBox');
+    if (tipsBox) {
+      const tips = [];
+      if (hasWheat) tips.push('<strong>밀가루 숨은 성분 주의:</strong> 빵·면뿐 아니라 돈까스·튀김옷, 어묵, 카레/짜장 루, 일부 간장·고추장·소스류에도 밀이 포함될 수 있습니다.');
+      if (hasShrimp) tips.push('<strong>새우/갑각류 숨은 성분 주의:</strong> 새우젓(김치·국밥), 해물 육수, 게맛살·어묵, 굴소스/피시소스 교차 오염 여부를 확인하세요.');
+      if (hasEgg) tips.push('<strong>계란 숨은 성분 주의:</strong> 마요네즈·타르타르소스, 버거 패티/튀김옷 반죽, 베이커리류, 일부 생면 반죽에 계란이 들어갑니다.');
+      if (hasCof) tips.push('<strong>컨디션 보조인자 활성 중:</strong> 면역 임계값이 낮아진 상태이므로 평소 괜찮던 소량 알레르겐도 반응할 수 있습니다. 운동 강도를 낮추거나 충분한 간격을 두세요.');
+      if (!tips.length) {
+        tips.push('<strong>FDEIA 식전 기본 수칙:</strong> 알레르기가 약하거나 없는 일반 식사라도 식후 최소 4시간(극위험 2시간)은 땀이 나는 춤·유산소 운동을 피하고, 운동 직후 식사도 충분한 진정 후 섭취하세요.');
+      }
+      tipsBox.innerHTML = tips.join('<br>');
+    }
   }
 
   // ------------------ 다중 질환 트래커 고도화 (Requirement #6) ------------------
@@ -3176,6 +3723,7 @@
   function syncCofactors() {
     updateCofactorBanner();
     calcTimer();
+    syncPlannerCofactorFromTracker();
   }
 
   function loadLatestConditionStatus() {
@@ -3281,6 +3829,265 @@
     }).then(() => loadConditionHistory()).catch(() => {});
   }
 
+  // ------------------ 카톡 메모 AI 기록기 (간편 템플릿 기본 + 자유 자연어) ------------------
+  function switchMemoMode(mode) {
+    currentMemoMode = mode;
+    document.getElementById('memoModeBtnTemplate')?.classList.toggle('active', mode === 'template');
+    document.getElementById('memoModeBtnFree')?.classList.toggle('active', mode === 'free');
+    const tplPane = document.getElementById('memoTemplatePane');
+    const freePane = document.getElementById('memoFreePane');
+    if (tplPane) tplPane.style.display = (mode === 'template') ? 'block' : 'none';
+    if (freePane) freePane.style.display = (mode === 'free') ? 'block' : 'none';
+  }
+
+  function copyKakaoTemplateText() {
+    const todayStr = document.getElementById('memoDateInput')?.value || new Date().toISOString().split('T')[0];
+    const tpl = `[증상 간편 메모 - ${todayStr}]
+- 식사 (시각/메뉴): 
+- 운동·활동 (시각/내용): 
+- 증상 시작 시각: 
+- 증상: (예: 발진, 가려움, 숨참, 어지러움 등)
+- 대처/복용약: 
+- 진정 시각/메모: `;
+    navigator.clipboard.writeText(tpl).then(() => {
+      alert('카톡용 가벼운 메모 양식이 복사되었습니다.\n메모 후 [자유 자연어 메모] 또는 [간편 템플릿 기록]에 옮겨 적으실 수 있습니다.');
+    }).catch(() => {
+      alert(tpl);
+    });
+  }
+
+  function toggleTplChip(btn, activeClass) {
+    btn.classList.toggle(activeClass || 'active');
+  }
+
+  function toggleSymptomChip(btn) {
+    btn.classList.toggle('active-danger');
+    updateTemplateSymptomCount();
+  }
+
+  function updateTemplateSymptomCount() {
+    const cnt = document.querySelectorAll('#memoTemplatePane [data-sym].active-danger').length;
+    const badge = document.getElementById('tplSymptomCountBadge');
+    if (badge) {
+      badge.innerText = `${cnt}개 선택`;
+      badge.className = 'pill ' + (cnt >= 2 ? 'pill-danger' : (cnt === 1 ? 'pill-warning' : 'pill-neutral'));
+    }
+  }
+
+  function toggleEmergencyChip(kind) {
+    if (kind === 'epi') {
+      const btn = document.getElementById('tplBtnEpi');
+      const inp = document.getElementById('tplEpiTime');
+      const on = btn.classList.toggle('active-danger');
+      inp.style.display = on ? 'inline-block' : 'none';
+      if (!on) inp.value = '';
+    } else if (kind === 'inhaler') {
+      const btn = document.getElementById('tplBtnInhaler');
+      const inp = document.getElementById('tplInhalerTime');
+      const on = btn.classList.toggle('active-warning');
+      inp.style.display = on ? 'inline-block' : 'none';
+      if (!on) inp.value = '';
+    }
+  }
+
+  function addTemplateTimelineRow(timeVal = '', symVal = '', respVal = '') {
+    const container = document.getElementById('tplTimelineContainer');
+    if (!container) return;
+    const row = document.createElement('div');
+    row.className = 'tpl-timeline-row';
+    row.innerHTML = `
+      <input type="text" class="tpl-tl-time" placeholder="시각 (예: 21:10)" value="${escapeHtml(timeVal)}">
+      <input type="text" class="tpl-tl-sym" placeholder="증상 / 상태 (예: 얼굴 발진, 숨 거칠어짐)" value="${escapeHtml(symVal)}">
+      <input type="text" class="tpl-tl-resp" placeholder="대처 / 경과 (예: 에피니온 복용, 소파 휴식)" value="${escapeHtml(respVal)}">
+      <button type="button" class="btn-sm-del" style="background:#e2e8f0; color:#475569; padding:6px 9px;" onclick="removeTemplateTimelineRow(this)" title="행 삭제">삭제</button>
+    `;
+    container.appendChild(row);
+  }
+
+  function removeTemplateTimelineRow(btn) {
+    const container = document.getElementById('tplTimelineContainer');
+    if (!container) return;
+    const row = btn.closest('.tpl-timeline-row');
+    if (row) row.remove();
+    if (container.children.length === 0) {
+      addTemplateTimelineRow();
+    }
+  }
+
+  function prefillTemplateFromTimer() {
+    const mealTime = document.getElementById('mealTimeInput')?.value || '';
+    const mealDesc = (document.getElementById('mealDescInput')?.value || '').trim();
+    const algs = getSelectedAllergens();
+
+    let srcTime = mealTime;
+    let srcDesc = mealDesc;
+    let srcAlgs = algs;
+
+    if (!srcDesc && cachedTimerHistory && cachedTimerHistory.length > 0) {
+      const latest = cachedTimerHistory[0];
+      srcTime = latest.meal_time || srcTime;
+      srcDesc = latest.meal_desc || '';
+      srcAlgs = latest.allergen_tags || [];
+    }
+
+    if (!srcTime && !srcDesc && !srcAlgs.length) {
+      alert('불러올 식후 타이머 식단 기록이 없습니다.');
+      return;
+    }
+
+    if (srcTime) document.getElementById('tplMealTime').value = srcTime;
+    if (srcDesc) document.getElementById('tplMealDesc').value = srcDesc;
+
+    document.querySelectorAll('#tplAllergenChips .chip-btn').forEach(btn => {
+      const v = btn.dataset.val || '';
+      const matched = srcAlgs.some(a => v.includes(a) || a.includes(v));
+      btn.classList.remove('active', 'active-warning', 'active-danger');
+      if (matched) {
+        btn.classList.add(v.includes('새우') ? 'active-danger' : 'active-warning');
+      }
+    });
+  }
+
+  function prefillTemplateFromCondition() {
+    const cofs = getSelectedCofactors();
+    if (!cofs.length) {
+      alert('현재 일일 컨디션 트래커에 활성화된 보조인자가 없습니다.');
+      return;
+    }
+    document.querySelectorAll('#tplCofactorChips .chip-btn').forEach(btn => {
+      const v = btn.dataset.val || '';
+      if (
+        (cofs.includes('감기') && v.includes('감기')) ||
+        (cofs.includes('생리') && v.includes('생리')) ||
+        (cofs.includes('NSAIDs') && v.includes('NSAIDs')) ||
+        (cofs.includes('고피로') && v.includes('피로'))
+      ) {
+        btn.classList.add(v.includes('NSAIDs') ? 'active-danger' : 'active-warning');
+      }
+    });
+  }
+
+  function resetMemoTemplateForm() {
+    ['tplOnsetTime', 'tplMealTime', 'tplActivityTime', 'tplMealDesc', 'tplActivityDesc', 'tplEpiTime', 'tplInhalerTime', 'tplOtherMeds', 'tplResolutionTime', 'tplSpecialNotes'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    document.querySelectorAll('#memoTemplatePane .chip-btn').forEach(btn => {
+      btn.classList.remove('active', 'active-danger', 'active-warning', 'active-safe');
+    });
+    const epiInp = document.getElementById('tplEpiTime');
+    const inhInp = document.getElementById('tplInhalerTime');
+    if (epiInp) epiInp.style.display = 'none';
+    if (inhInp) inhInp.style.display = 'none';
+    const tl = document.getElementById('tplTimelineContainer');
+    if (tl) {
+      tl.innerHTML = '';
+      addTemplateTimelineRow();
+    }
+    updateTemplateSymptomCount();
+  }
+
+  function collectTemplatePayload() {
+    const dateVal = document.getElementById('memoDateInput')?.value || '';
+    let incidentDate = '';
+    if (dateVal) {
+      const parts = dateVal.split('-');
+      incidentDate = `${parts[0]}년 ${parseInt(parts[1], 10)}월 ${parseInt(parts[2], 10)}일`;
+    }
+
+    const allergens = Array.from(document.querySelectorAll('#tplAllergenChips .chip-btn'))
+      .filter(b => b.classList.contains('active') || b.classList.contains('active-warning') || b.classList.contains('active-danger'))
+      .map(b => b.dataset.val);
+
+    const cofactors = Array.from(document.querySelectorAll('#tplCofactorChips .chip-btn'))
+      .filter(b => b.classList.contains('active') || b.classList.contains('active-warning') || b.classList.contains('active-danger'))
+      .map(b => b.dataset.val);
+
+    const symptoms = {};
+    document.querySelectorAll('#memoTemplatePane [data-sym]').forEach(btn => {
+      symptoms[btn.dataset.sym] = btn.classList.contains('active-danger');
+    });
+
+    const timeline = Array.from(document.querySelectorAll('#tplTimelineContainer .tpl-timeline-row')).map(row => ({
+      time: row.querySelector('.tpl-tl-time')?.value.trim() || '',
+      symptoms: row.querySelector('.tpl-tl-sym')?.value.trim() || '',
+      response: row.querySelector('.tpl-tl-resp')?.value.trim() || ''
+    })).filter(r => r.time || r.symptoms || r.response);
+
+    return {
+      incident_date: incidentDate,
+      onset_time: document.getElementById('tplOnsetTime')?.value.trim() || '',
+      meal_time: document.getElementById('tplMealTime')?.value.trim() || '',
+      meal_desc: document.getElementById('tplMealDesc')?.value.trim() || '',
+      allergens: allergens,
+      activity_time: document.getElementById('tplActivityTime')?.value.trim() || '',
+      activity_desc: document.getElementById('tplActivityDesc')?.value.trim() || '',
+      cofactors: cofactors,
+      symptoms: symptoms,
+      timeline: timeline,
+      epinephrine_used: document.getElementById('tplBtnEpi')?.classList.contains('active-danger') || false,
+      epinephrine_time: document.getElementById('tplEpiTime')?.value.trim() || '',
+      inhaler_used: document.getElementById('tplBtnInhaler')?.classList.contains('active-warning') || false,
+      inhaler_time: document.getElementById('tplInhalerTime')?.value.trim() || '',
+      photo_attached: document.getElementById('tplBtnPhoto')?.classList.contains('active-safe') || false,
+      other_meds: document.getElementById('tplOtherMeds')?.value.trim() || '',
+      resolution_time: document.getElementById('tplResolutionTime')?.value.trim() || '',
+      special_notes: document.getElementById('tplSpecialNotes')?.value.trim() || ''
+    };
+  }
+
+  function convertTemplateMemo(btn, useAi) {
+    const tpl = collectTemplatePayload();
+    const hasAnySymptom = Object.values(tpl.symptoms).some(Boolean);
+    const hasAnyInput = !!(
+      tpl.onset_time || tpl.meal_desc || tpl.allergens.length ||
+      tpl.activity_desc || tpl.cofactors.length || hasAnySymptom ||
+      tpl.timeline.length || tpl.other_meds || tpl.special_notes ||
+      tpl.epinephrine_used || tpl.inhaler_used
+    );
+    if (!hasAnyInput) {
+      alert('기억나는 항목을 하나 이상 가볍게 선택하거나 입력해 주세요.');
+      return;
+    }
+
+    const origLabel = btn.innerText;
+    btn.innerText = useAi ? 'AI 문장 다듬기 변환 중...' : '임상 기록 생성 중...';
+    btn.disabled = true;
+
+    fetch('/api/convert-template', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template: tpl, use_ai: !!useAi })
+    })
+    .then(r => r.json())
+    .then(data => {
+      btn.innerText = origLabel;
+      btn.disabled = false;
+      if (data.markdown) {
+        document.getElementById('memoResultArea').style.display = 'block';
+        document.getElementById('convertedMarkdownPreview').value = data.markdown;
+        const badge = document.getElementById('conversionSourceBadge');
+        if (data.source === 'template_gemini_ai') {
+          badge.innerText = '템플릿 + Gemini AI 다듬기 완료';
+          badge.style.background = '#ede9fe';
+          badge.style.color = '#5b21b6';
+        } else {
+          badge.innerText = '간편 템플릿 즉시 생성 완료';
+          badge.style.background = '#dcfce7';
+          badge.style.color = '#166534';
+        }
+        document.getElementById('memoResultArea').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else {
+        alert('생성 실패: ' + (data.error || '알 수 없는 오류'));
+      }
+    })
+    .catch(err => {
+      btn.innerText = origLabel;
+      btn.disabled = false;
+      alert('통신 오류: ' + err);
+    });
+  }
+
   // ------------------ 자연어 메모 AI 변환 ------------------
   function convertMemo(btn) {
     const text = document.getElementById('memoTextInput').value.trim();
@@ -3351,6 +4158,7 @@
       if (res.status === 'success') {
         alert(`[저장 완료] ${res.saved_file} 저장 및 DB 적재가 완료되었습니다.`);
         document.getElementById('memoTextInput').value = '';
+        resetMemoTemplateForm();
         document.getElementById('memoResultArea').style.display = 'none';
         switchRole('caregiver');
       } else {
@@ -3618,11 +4426,12 @@
     const reader = new FileReader();
     reader.onload = function(e) {
       try {
-        const parsed = JSON.parse(e.target.result);
+        const rawText = String(e.target.result || '').replace(/^\uFEFF/, '');
+        JSON.parse(rawText); // 클라이언트 측 JSON 문법 사전 확인 (원본 숫자 형식 보존을 위해 원문 그대로 전송)
         fetch('/api/system/backup/verify-json', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(parsed)
+          body: rawText
         })
         .then(r => r.json())
         .then(res => {
@@ -3630,7 +4439,7 @@
           box.style.display = 'block';
           const restoreBtn = document.getElementById('btnRestoreVerifiedJson');
           if (res.is_valid) {
-            uploadedBackupPayload = parsed;
+            uploadedBackupPayload = rawText;
             restoreBtn.disabled = false;
             box.style.background = '#ecfdf5';
             box.style.border = '1px solid #86efac';
@@ -3662,7 +4471,7 @@
     fetch('/api/system/backup/restore-json', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(uploadedBackupPayload)
+      body: uploadedBackupPayload
     })
     .then(r => r.json())
     .then(res => {
@@ -3684,6 +4493,10 @@
   window.onload = function() {
     const todayStr = new Date().toISOString().split('T')[0];
     document.getElementById('memoDateInput').value = todayStr;
+
+    switchMemoMode('template');
+    addTemplateTimelineRow();
+    updateMealCutoffPlanner();
 
     switchRole(currentRole);
     initTimerState();

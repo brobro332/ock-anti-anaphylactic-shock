@@ -21,6 +21,7 @@ Endpoints:
 - POST /api/timer/history/delete          -> Delete a timer history record
 - GET  /api/meals/analytics               -> Meal & allergen exposure analytics
 - POST /api/convert-memo                  -> Convert natural language diary memo into hist markdown
+- POST /api/convert-template              -> Convert lightweight structured template form into hist markdown
 - POST /api/save-episode                  -> Save generated markdown to hist/YYYYMMDD.md and ingest to DB
 - GET  /api/system/verify                 -> Run DB integrity, hist sync, and WAO clinical validation
 - GET  /api/system/backups                -> List backup snapshot files
@@ -143,6 +144,8 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             self._handle_post_delete_timer_history()
         elif path == "/api/convert-memo":
             self._handle_post_convert_memo()
+        elif path == "/api/convert-template":
+            self._handle_post_convert_template()
         elif path == "/api/save-episode":
             self._handle_post_save_episode()
         elif path == "/api/system/backup":
@@ -173,7 +176,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
     def _read_json_body(self) -> Dict:
         content_length = int(self.headers.get('Content-Length', 0))
         post_data = self.rfile.read(content_length)
-        return json.loads(post_data.decode("utf-8"))
+        return json.loads(post_data.decode("utf-8-sig"))
 
     def _send_json_response(self, data: Any, status: int = 200):
         content = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -412,7 +415,7 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
         analytics = self.storage.get_meal_analytics()
         self._send_json_response(analytics)
 
-    # ------------------ 자연어 메모 AI 변환 및 저장 핸들러 ------------------
+    # ------------------ 자연어 메모 / 간편 템플릿 변환 및 저장 핸들러 ------------------
     def _handle_post_convert_memo(self):
         try:
             req = self._read_json_body()
@@ -421,6 +424,20 @@ class SentinelRequestHandler(http.server.BaseHTTPRequestHandler):
             gemini_key = req.get("gemini_api_key", None)
 
             res = ClinicalMemoConverter.convert(memo_text, incident_date, api_key=gemini_key)
+            self._send_json_response(res)
+        except Exception as e:
+            self._send_json_response({"error": str(e)}, status=500)
+
+    def _handle_post_convert_template(self):
+        try:
+            req = self._read_json_body()
+            template_data = req.get("template", req)
+            use_ai = bool(req.get("use_ai", False))
+            gemini_key = req.get("gemini_api_key", None)
+
+            res = ClinicalMemoConverter.convert_from_template(
+                template_data, use_ai=use_ai, api_key=gemini_key
+            )
             self._send_json_response(res)
         except Exception as e:
             self._send_json_response({"error": str(e)}, status=500)
