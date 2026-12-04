@@ -1024,6 +1024,88 @@
     .med-badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .med-badge-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
     .med-badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .med-badge-neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .med-raw-block {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #475569;
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin: 6px 0 8px 0;
+      font-family: inherit;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #1e293b;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Pagination Bar for Growing Grids & Tables */
+    .pagination-bar {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 6px 2px 2px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .pagination-info strong { color: #0f172a; }
+    .pagination-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pagination-pages {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .pg-btn {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 7px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #334155;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .pg-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+    .pg-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .pg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .pg-ellipsis {
+      padding: 0 3px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    select.pg-size-select {
+      width: auto;
+      height: 28px;
+      padding: 2px 7px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 6px;
+      background: #ffffff;
+    }
 
     /* ---------------- 14-DAY TREND, PRE-EXERCISE PLANNER & TEMPLATE CHIPS ---------------- */
     .trend-14d-grid {

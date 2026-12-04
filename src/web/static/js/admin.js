@@ -7,77 +7,101 @@ const USER_STATUS_BADGES = {
   SUSPENDED: '<span class="pill pill-danger">정지됨</span>'
 };
 
+let cachedAdminPending = [];
+let cachedAdminUsers = [];
+let cachedAdminSessions = [];
+const adminPendingPageState = { page: 1, pageSize: 10 };
+const adminUsersPageState = { page: 1, pageSize: 10 };
+const adminSessionsPageState = { page: 1, pageSize: 10 };
+
 function loadAdminConsole() {
   loadAdminUsers();
   loadAdminSessions();
 }
 
+function renderAdminPendingTable() {
+  const pBody = document.getElementById('adminPendingTableBody');
+  if (!pBody) return;
+  if (!cachedAdminPending.length) {
+    pBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">승인 대기 중인 가입 신청이 없습니다.</td></tr>';
+    renderPaginationBar('adminPendingPagination', adminPendingPageState, 0, renderAdminPendingTable);
+    return;
+  }
+  const { slice, total } = paginateList(cachedAdminPending, adminPendingPageState);
+  pBody.innerHTML = slice.map(u => `
+    <tr>
+      <td><strong>${escapeHtml(u.username)}</strong></td>
+      <td>${escapeHtml(u.display_name)}</td>
+      <td style="white-space:nowrap;">${escapeHtml(String(u.created_at || '').slice(0, 16).replace('T', ' '))}</td>
+      <td>
+        <select id="approveRole_${u.id}" style="width:110px; padding:4px; font-size:0.78rem;">
+          <option value="patient" selected>환자</option>
+          <option value="caregiver">보호자</option>
+          <option value="admin">관리자</option>
+        </select>
+      </td>
+      <td style="white-space:nowrap;">
+        <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="adminApproveUser(${u.id})">승인</button>
+        <button class="btn-sm-del" onclick="adminRejectUser(${u.id})">거절</button>
+      </td>
+    </tr>
+  `).join('');
+  renderPaginationBar('adminPendingPagination', adminPendingPageState, total, renderAdminPendingTable, [10, 20, 50]);
+}
+
+function renderAdminUsersTable() {
+  const uBody = document.getElementById('adminUsersTableBody');
+  if (!uBody) return;
+  if (!cachedAdminUsers.length) {
+    uBody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">등록된 계정이 없습니다.</td></tr>';
+    renderPaginationBar('adminUsersPagination', adminUsersPageState, 0, renderAdminUsersTable);
+    return;
+  }
+  const { slice, total } = paginateList(cachedAdminUsers, adminUsersPageState);
+  uBody.innerHTML = slice.map(u => {
+    const isSelf = currentUser && u.id === currentUser.id;
+    const lastLogin = u.last_login_at ? String(u.last_login_at).slice(0, 16).replace('T', ' ') : '-';
+    const toggleStatusBtn = u.status === 'SUSPENDED'
+      ? `<button class="btn-sm-edit" style="background:#d1fae5; color:#065f46;" onclick="adminSetUserStatus(${u.id}, 'APPROVED')">정지 해제</button>`
+      : (u.status === 'APPROVED' && !isSelf
+          ? `<button class="btn-sm-del" onclick="adminSetUserStatus(${u.id}, 'SUSPENDED')">정지</button>`
+          : '');
+    return `
+      <tr>
+        <td><strong>${escapeHtml(u.username)}</strong> ${isSelf ? '<span class="pill pill-info">본인</span>' : ''}</td>
+        <td>${escapeHtml(u.display_name)}</td>
+        <td>
+          <select onchange="adminChangeUserRole(${u.id}, this.value)" style="width:105px; padding:4px; font-size:0.78rem;">
+            <option value="patient" ${u.role==='patient'?'selected':''}>환자</option>
+            <option value="caregiver" ${u.role==='caregiver'?'selected':''}>보호자</option>
+            <option value="admin" ${u.role==='admin'?'selected':''}>관리자</option>
+          </select>
+        </td>
+        <td>${USER_STATUS_BADGES[u.status] || escapeHtml(u.status)}</td>
+        <td>${u.active_sessions || 0}개</td>
+        <td style="white-space:nowrap;">${escapeHtml(lastLogin)}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn-sm-edit" onclick="adminResetPassword(${u.id}, '${escapeHtml(u.username)}')">비번 초기화</button>
+          ${toggleStatusBtn}
+        </td>
+      </tr>
+    `;
+  }).join('');
+  renderPaginationBar('adminUsersPagination', adminUsersPageState, total, renderAdminUsersTable, [10, 20, 50]);
+}
+
 function loadAdminUsers() {
   apiJson('/api/admin/users')
     .then(data => {
-      const users = data.users || [];
-      const pending = users.filter(u => u.status === 'PENDING');
+      cachedAdminUsers = data.users || [];
+      cachedAdminPending = cachedAdminUsers.filter(u => u.status === 'PENDING');
       const badge = document.getElementById('navAdminPendingBadge');
       if (badge) {
-        badge.innerText = pending.length ? `대기 ${pending.length}` : 'OK';
-        badge.className = 'nav-badge ' + (pending.length ? 'badge-warning' : 'badge-safe');
+        badge.innerText = cachedAdminPending.length ? `대기 ${cachedAdminPending.length}` : 'OK';
+        badge.className = 'nav-badge ' + (cachedAdminPending.length ? 'badge-warning' : 'badge-safe');
       }
-
-      const pBody = document.getElementById('adminPendingTableBody');
-      if (!pBody) return;
-      if (!pending.length) {
-        pBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">승인 대기 중인 가입 신청이 없습니다.</td></tr>';
-      } else {
-        pBody.innerHTML = pending.map(u => `
-          <tr>
-            <td><strong>${escapeHtml(u.username)}</strong></td>
-            <td>${escapeHtml(u.display_name)}</td>
-            <td style="white-space:nowrap;">${escapeHtml(String(u.created_at || '').slice(0, 16).replace('T', ' '))}</td>
-            <td>
-              <select id="approveRole_${u.id}" style="width:110px; padding:4px; font-size:0.78rem;">
-                <option value="patient" selected>환자</option>
-                <option value="caregiver">보호자</option>
-                <option value="admin">관리자</option>
-              </select>
-            </td>
-            <td style="white-space:nowrap;">
-              <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="adminApproveUser(${u.id})">승인</button>
-              <button class="btn-sm-del" onclick="adminRejectUser(${u.id})">거절</button>
-            </td>
-          </tr>
-        `).join('');
-      }
-
-      const uBody = document.getElementById('adminUsersTableBody');
-      uBody.innerHTML = users.map(u => {
-        const isSelf = currentUser && u.id === currentUser.id;
-        const lastLogin = u.last_login_at ? String(u.last_login_at).slice(0, 16).replace('T', ' ') : '-';
-        const toggleStatusBtn = u.status === 'SUSPENDED'
-          ? `<button class="btn-sm-edit" style="background:#d1fae5; color:#065f46;" onclick="adminSetUserStatus(${u.id}, 'APPROVED')">정지 해제</button>`
-          : (u.status === 'APPROVED' && !isSelf
-              ? `<button class="btn-sm-del" onclick="adminSetUserStatus(${u.id}, 'SUSPENDED')">정지</button>`
-              : '');
-        return `
-          <tr>
-            <td><strong>${escapeHtml(u.username)}</strong> ${isSelf ? '<span class="pill pill-info">본인</span>' : ''}</td>
-            <td>${escapeHtml(u.display_name)}</td>
-            <td>
-              <select onchange="adminChangeUserRole(${u.id}, this.value)" style="width:105px; padding:4px; font-size:0.78rem;">
-                <option value="patient" ${u.role==='patient'?'selected':''}>환자</option>
-                <option value="caregiver" ${u.role==='caregiver'?'selected':''}>보호자</option>
-                <option value="admin" ${u.role==='admin'?'selected':''}>관리자</option>
-              </select>
-            </td>
-            <td>${USER_STATUS_BADGES[u.status] || escapeHtml(u.status)}</td>
-            <td>${u.active_sessions || 0}개</td>
-            <td style="white-space:nowrap;">${escapeHtml(lastLogin)}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-sm-edit" onclick="adminResetPassword(${u.id}, '${escapeHtml(u.username)}')">비번 초기화</button>
-              ${toggleStatusBtn}
-            </td>
-          </tr>
-        `;
-      }).join('');
+      renderAdminPendingTable();
+      renderAdminUsersTable();
     }).catch(err => alert('계정 목록 조회 실패: ' + err.message));
 }
 
@@ -150,37 +174,44 @@ function summarizeUserAgent(ua) {
   return `${browser} / ${os}`;
 }
 
+function renderAdminSessionsTable() {
+  const tbody = document.getElementById('adminSessionsTableBody');
+  if (!tbody) return;
+  if (!cachedAdminSessions.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">활성 세션이 없습니다.</td></tr>';
+    renderPaginationBar('adminSessionsPagination', adminSessionsPageState, 0, renderAdminSessionsTable);
+    return;
+  }
+  const { slice, total } = paginateList(cachedAdminSessions, adminSessionsPageState);
+  tbody.innerHTML = slice.map(s => {
+    const uaSummary = summarizeUserAgent(s.user_agent);
+    const lastSeen = String(s.last_seen_at || '').slice(0, 16).replace('T', ' ');
+    const exp = String(s.expires_at || '').slice(0, 10);
+    const absExp = String(s.absolute_expires_at || '').slice(0, 10);
+    return `
+      <tr>
+        <td><strong>${escapeHtml(s.username)}</strong> ${s.is_current ? '<span class="pill pill-info">현재 세션</span>' : ''}</td>
+        <td><span class="pill pill-neutral">${escapeHtml(ROLE_DISPLAY_NAMES[s.role] || s.role)}</span></td>
+        <td style="white-space:nowrap;">${escapeHtml(s.ip_address || '-')}</td>
+        <td title="${escapeHtml(s.user_agent || '')}" style="white-space:nowrap;">${escapeHtml(uaSummary)}</td>
+        <td style="white-space:nowrap;">${escapeHtml(lastSeen)}</td>
+        <td style="white-space:nowrap;">${escapeHtml(exp)} (최대 ${escapeHtml(absExp)})</td>
+        <td style="white-space:nowrap;">
+          <button class="btn-sm-edit" style="background:#e2e8f0; color:#334155;" onclick="adminRevokeSession(${s.id}, ${s.is_current ? 'true' : 'false'})">세션 끊기</button>
+          ${(!s.is_current && (!currentUser || s.user_id !== currentUser.id)) ? `<button class="btn-sm-del" style="background:#991b1b; color:#fff; margin-left:4px;" onclick="adminRevokeAndSuspend(${s.user_id}, '${escapeHtml(s.username)}')">전체끊기+정지</button>` : ''}
+        </td>
+      </tr>
+    `;
+  }).join('');
+  renderPaginationBar('adminSessionsPagination', adminSessionsPageState, total, renderAdminSessionsTable, [10, 20, 50]);
+}
+
 function loadAdminSessions() {
   apiJson('/api/admin/sessions')
     .then(data => {
-      const sessions = data.sessions || [];
-      document.getElementById('adminActiveSessionCount').innerText = sessions.length;
-      const tbody = document.getElementById('adminSessionsTableBody');
-      if (!tbody) return;
-      if (!sessions.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">활성 세션이 없습니다.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = sessions.map(s => {
-        const uaSummary = summarizeUserAgent(s.user_agent);
-        const lastSeen = String(s.last_seen_at || '').slice(0, 16).replace('T', ' ');
-        const exp = String(s.expires_at || '').slice(0, 10);
-        const absExp = String(s.absolute_expires_at || '').slice(0, 10);
-        return `
-          <tr>
-            <td><strong>${escapeHtml(s.username)}</strong> ${s.is_current ? '<span class="pill pill-info">현재 세션</span>' : ''}</td>
-            <td><span class="pill pill-neutral">${escapeHtml(ROLE_DISPLAY_NAMES[s.role] || s.role)}</span></td>
-            <td style="white-space:nowrap;">${escapeHtml(s.ip_address || '-')}</td>
-            <td title="${escapeHtml(s.user_agent || '')}" style="white-space:nowrap;">${escapeHtml(uaSummary)}</td>
-            <td style="white-space:nowrap;">${escapeHtml(lastSeen)}</td>
-            <td style="white-space:nowrap;">${escapeHtml(exp)} (최대 ${escapeHtml(absExp)})</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-sm-edit" style="background:#e2e8f0; color:#334155;" onclick="adminRevokeSession(${s.id}, ${s.is_current ? 'true' : 'false'})">세션 끊기</button>
-              ${(!s.is_current && (!currentUser || s.user_id !== currentUser.id)) ? `<button class="btn-sm-del" style="background:#991b1b; color:#fff; margin-left:4px;" onclick="adminRevokeAndSuspend(${s.user_id}, '${escapeHtml(s.username)}')">전체끊기+정지</button>` : ''}
-            </td>
-          </tr>
-        `;
-      }).join('');
+      cachedAdminSessions = data.sessions || [];
+      document.getElementById('adminActiveSessionCount').innerText = cachedAdminSessions.length;
+      renderAdminSessionsTable();
     }).catch(err => alert('세션 목록 조회 실패: ' + err.message));
 }
 

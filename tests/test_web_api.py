@@ -54,6 +54,17 @@ class TestFastApiWebServer(unittest.TestCase):
         self.assertIn("아나필락시스 센티넬", r_get.text)
         self.assertNotIn("Medical SafeGuard", r_get.text)
         self.assertNotIn("FDEIA 확진", r_get.text)
+        for pg_id in (
+            "timerHistoryPagination",
+            "condHistoryPagination",
+            "episodeListPagination",
+            "adminPendingPagination",
+            "adminUsersPagination",
+            "adminSessionsPagination",
+            "sysEpValPagination",
+            "backupsPagination",
+        ):
+            self.assertIn(pg_id, r_get.text)
         self.assertEqual(r_get.headers.get("x-content-type-options"), "nosniff")
         self.assertEqual(r_get.headers.get("x-frame-options"), "DENY")
 
@@ -248,8 +259,22 @@ class TestFastApiWebServer(unittest.TestCase):
 
         self.assertEqual(len(self.client.get("/api/episodes").json()), 1)
         self.assertEqual(self.client.get(f"/api/episode/raw?episode_id={ep_id}").status_code, 200)
-        self.assertIn("아나필락시스", self.client.get(f"/api/report?episode_id={ep_id}").text)
-        self.assertIn("누적 추이 종합 요약서", self.client.get("/api/report/summary").text)
+
+        ep_report = self.client.get(f"/api/report?episode_id={ep_id}").text
+        self.assertIn("환자의 증상은 축소하지 않고", ep_report)
+        self.assertIn("환자 기록 원문 (무축소 보존)", ep_report)
+        self.assertIn("치킨버거 세트", ep_report)
+        self.assertIn("두드러기/발진", ep_report)
+        self.assertIn("숨참/거친 숨", ep_report)
+        self.assertNotIn("기도협착 위험", ep_report)
+        self.assertNotIn("급성 저혈압 쇼크 징후", ep_report)
+        self.assertNotIn("처방 권고", ep_report)
+        self.assertNotIn("기립 시 시야 소실 쇼크 징후 발현 시 조기 투여 필요", ep_report)
+
+        sum_report = self.client.get("/api/report/summary").text
+        self.assertIn("누적 추이 종합 요약서", sum_report)
+        self.assertIn("두드러기/발진", sum_report)
+        self.assertNotIn("조기 투여 교육 시급", sum_report)
         self.assertEqual(
             self.client.post("/api/rehydrate", json={}, headers=self.csrf_headers).json()["rehydrated_count"],
             1,

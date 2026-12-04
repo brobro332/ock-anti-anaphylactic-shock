@@ -403,7 +403,6 @@
               <button type="button" class="btn btn-outline btn-sm" onclick="toggleTimerHistory()">
                 식단/타이머 이력 (<span id="historyCount">0</span>건)
               </button>
-              <button type="button" id="btnToggleAllHistory" class="btn btn-outline btn-sm" style="display: none;" onclick="toggleShowAllTimerHistory()">전체 보기</button>
             </div>
             <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('meals')">식단 분석·사전 플래너 보기</button>
           </div>
@@ -424,6 +423,7 @@
               </tbody>
             </table>
           </div>
+          <div id="timerHistoryPagination" class="pagination-bar"></div>
         </div>
       </div>
     </section>
@@ -750,6 +750,7 @@
             </tbody>
           </table>
         </div>
+        <div id="condHistoryPagination" class="pagination-bar"></div>
       </div>
     </section>
 
@@ -1069,6 +1070,7 @@
         <div id="episodeList" class="episode-list">
           <div style="color: var(--text-muted); font-size: 0.85rem;">기록을 불러오는 중...</div>
         </div>
+        <div id="episodeListPagination" class="pagination-bar"></div>
       </div>
 
       <!-- Episode Direct Markdown Editor -->
@@ -1113,6 +1115,7 @@
             <tbody id="adminPendingTableBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted);">불러오는 중...</td></tr></tbody>
           </table>
         </div>
+        <div id="adminPendingPagination" class="pagination-bar"></div>
       </div>
 
       <div class="card">
@@ -1126,6 +1129,7 @@
             <tbody id="adminUsersTableBody"><tr><td colspan="7" style="text-align:center; color:var(--text-muted);">불러오는 중...</td></tr></tbody>
           </table>
         </div>
+        <div id="adminUsersPagination" class="pagination-bar"></div>
       </div>
 
       <div class="card">
@@ -1142,6 +1146,7 @@
             <tbody id="adminSessionsTableBody"><tr><td colspan="7" style="text-align:center; color:var(--text-muted);">불러오는 중...</td></tr></tbody>
           </table>
         </div>
+        <div id="adminSessionsPagination" class="pagination-bar"></div>
       </div>
     </section>
 
@@ -1191,6 +1196,7 @@
               <tbody id="sysEpValBody"></tbody>
             </table>
           </div>
+          <div id="sysEpValPagination" class="pagination-bar"></div>
         </div>
       </div>
 
@@ -1256,6 +1262,7 @@
             </tbody>
           </table>
         </div>
+        <div id="backupsPagination" class="pagination-bar"></div>
       </div>
     </section>
 

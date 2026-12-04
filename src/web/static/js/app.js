@@ -35,6 +35,104 @@
       .replace(/"/g, '&quot;');
   }
 
+  // ------------------ 공통 페이징 유틸리티 ------------------
+  const _paginationHandlers = {};
+
+  function paginateList(items, state) {
+    const list = items || [];
+    const total = list.length;
+    const pageSize = Math.max(1, Number(state.pageSize) || 10);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    if (state.page < 1) state.page = 1;
+    const startIdx = (state.page - 1) * pageSize;
+    const endIdx = Math.min(total, startIdx + pageSize);
+    return {
+      slice: list.slice(startIdx, endIdx),
+      total,
+      totalPages,
+      startIdx,
+      endIdx,
+      page: state.page,
+      pageSize
+    };
+  }
+
+  function renderPaginationBar(containerId, state, totalItems, onChange, sizeOptions) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const sizes = sizeOptions || [10, 20, 50];
+    const pageSize = Math.max(1, Number(state.pageSize) || sizes[0]);
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    if (state.page < 1) state.page = 1;
+
+    if (totalItems === 0) {
+      el.style.display = 'none';
+      el.innerHTML = '';
+      return;
+    }
+
+    _paginationHandlers[containerId] = { state, onChange };
+    el.style.display = 'flex';
+
+    const startNum = (state.page - 1) * pageSize + 1;
+    const endNum = Math.min(totalItems, state.page * pageSize);
+
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let p = 1; p <= totalPages; p++) pages.push(p);
+    } else {
+      pages.push(1);
+      if (state.page > 3) pages.push('...');
+      const from = Math.max(2, state.page - 1);
+      const to = Math.min(totalPages - 1, state.page + 1);
+      for (let p = from; p <= to; p++) pages.push(p);
+      if (state.page < totalPages - 2) pages.push('...');
+      pages.push(totalPages);
+    }
+
+    const pageBtnsHtml = totalPages > 1 ? `
+      <div class="pagination-pages">
+        <button type="button" class="pg-btn" ${state.page <= 1 ? 'disabled' : ''} onclick="_onPaginationGo('${containerId}', ${state.page - 1})">이전</button>
+        ${pages.map(p => p === '...'
+          ? '<span class="pg-ellipsis">...</span>'
+          : `<button type="button" class="pg-btn ${p === state.page ? 'active' : ''}" onclick="_onPaginationGo('${containerId}', ${p})">${p}</button>`
+        ).join('')}
+        <button type="button" class="pg-btn" ${state.page >= totalPages ? 'disabled' : ''} onclick="_onPaginationGo('${containerId}', ${state.page + 1})">다음</button>
+      </div>
+    ` : '';
+
+    const sizeSelectHtml = totalItems > sizes[0] ? `
+      <select class="pg-size-select" aria-label="페이지당 표시 건수" onchange="_onPaginationSize('${containerId}', this.value)">
+        ${sizes.map(sz => `<option value="${sz}" ${sz === pageSize ? 'selected' : ''}>${sz}개씩</option>`).join('')}
+      </select>
+    ` : '';
+
+    el.innerHTML = `
+      <div class="pagination-info">총 <strong>${totalItems}</strong>건 (${startNum}~${endNum} 표시)</div>
+      <div class="pagination-controls">
+        ${sizeSelectHtml}
+        ${pageBtnsHtml}
+      </div>
+    `;
+  }
+
+  function _onPaginationGo(containerId, nextPage) {
+    const h = _paginationHandlers[containerId];
+    if (!h) return;
+    h.state.page = nextPage;
+    h.onChange();
+  }
+
+  function _onPaginationSize(containerId, nextSize) {
+    const h = _paginationHandlers[containerId];
+    if (!h) return;
+    h.state.pageSize = parseInt(nextSize, 10) || 10;
+    h.state.page = 1;
+    h.onChange();
+  }
+
   // ------------------ 모바일 사이드바 드로어 제어 ------------------
   function toggleMobileSidebar() {
     const sb = document.getElementById('appSidebar');

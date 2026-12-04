@@ -337,19 +337,19 @@
     updateMealBadge();
   }
 
-  // ------------------ 타이머 및 식단 이력 (조회 / 인라인 수정 / 삭제) ------------------
+  // ------------------ 타이머 및 식단 이력 (조회 / 인라인 수정 / 삭제 / 페이징) ------------------
+  const timerHistoryPageState = { page: 1, pageSize: 10 };
+
   function toggleTimerHistory() {
     const el = document.getElementById('historyTableContainer');
-    el.style.display = (el.style.display === 'none') ? 'block' : 'none';
-  }
-
-  function toggleShowAllTimerHistory() {
-    showAllTimerHistory = !showAllTimerHistory;
-    renderTimerHistoryTable();
+    const pg = document.getElementById('timerHistoryPagination');
+    const nextVisible = (el.style.display === 'none');
+    el.style.display = nextVisible ? 'block' : 'none';
+    if (pg) pg.style.display = (nextVisible && cachedTimerHistory.length > 0) ? 'flex' : 'none';
   }
 
   function loadTimerHistory() {
-    fetch('/api/timer/history?limit=100')
+    fetch('/api/timer/history?limit=500')
       .then(r => r.json())
       .then(logs => {
         cachedTimerHistory = logs || [];
@@ -442,26 +442,19 @@
 
   function renderTimerHistoryTable() {
     const tbody = document.getElementById('historyTableBody');
-    const toggleAllBtn = document.getElementById('btnToggleAllHistory');
-    if (toggleAllBtn) {
-      if (cachedTimerHistory.length > 15) {
-        toggleAllBtn.style.display = 'inline-flex';
-        toggleAllBtn.innerText = showAllTimerHistory ? '최근 15건만 보기' : `전체 ${cachedTimerHistory.length}건 보기`;
-      } else {
-        toggleAllTimerHistoryBtnHide(toggleAllBtn);
-      }
-    }
     if (!cachedTimerHistory.length) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">이력이 없습니다.</td></tr>';
+      renderPaginationBar('timerHistoryPagination', timerHistoryPageState, 0, renderTimerHistoryTable);
       return;
     }
-    const list = showAllTimerHistory ? cachedTimerHistory : cachedTimerHistory.slice(0, 15);
-    tbody.innerHTML = list.map(l => renderMealHistoryRow(l, 'timer')).join('');
-  }
-
-  function toggleAllTimerHistoryBtnHide(btn) {
-    btn.style.display = 'none';
-    showAllTimerHistory = false;
+    const { slice, total } = paginateList(cachedTimerHistory, timerHistoryPageState);
+    tbody.innerHTML = slice.map(l => renderMealHistoryRow(l, 'timer')).join('');
+    renderPaginationBar('timerHistoryPagination', timerHistoryPageState, total, renderTimerHistoryTable, [10, 20, 50]);
+    const tableWrap = document.getElementById('historyTableContainer');
+    const pg = document.getElementById('timerHistoryPagination');
+    if (tableWrap && pg && tableWrap.style.display === 'none') {
+      pg.style.display = 'none';
+    }
   }
 
   function startHistoryRowEdit(id, prefix) {

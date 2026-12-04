@@ -95,6 +95,8 @@
     const lines = md.split(/\r?\n/);
     const html = [];
     let inTable = false;
+    let inCodeBlock = false;
+    let codeBlockLines = [];
     let tableRows = [];
     let metaRows = [];
     let orderedListItems = [];
@@ -169,13 +171,13 @@
           let formatted = formatInline(c);
           const plain = c.replace(/\*/g, '').trim();
           const colHeader = (headerCells[colIdx] || '').trim();
-          const isBadgeCol = colHeader.includes('주의도') || colHeader.includes('중증도') || colHeader.includes('에피네프린') || colHeader.includes('해석');
+          const isBadgeCol = colHeader.includes('기록 상태') || colHeader.includes('계통 분류') || colHeader.includes('주의도') || colHeader.includes('중증도') || colHeader.includes('에피네프린');
           if (isBadgeCol && !formatted.includes('<br>')) {
-            if (plain.includes('심각') || plain.includes('위험') || plain.includes('저혈압 쇼크')) {
-              formatted = `<span class="med-badge-inline med-badge-danger">${formatted}</span>`;
-            } else if (plain.includes('주의') || plain.includes('소화기 증상')) {
+            if (plain.includes('시야') || plain.includes('실신') || plain.includes('주의 관찰') || plain.includes('심각') || plain.includes('위험')) {
               formatted = `<span class="med-badge-inline med-badge-warning">${formatted}</span>`;
-            } else if (plain === '정상' || plain.startsWith('투여') || plain.includes('적절 대응')) {
+            } else if (plain.includes('증상 보고됨') || plain.includes('2개 이상 계통')) {
+              formatted = `<span class="med-badge-inline med-badge-neutral">${formatted}</span>`;
+            } else if (plain === '미보고' || plain === '정상' || plain.startsWith('투여')) {
               formatted = `<span class="med-badge-inline med-badge-safe">${formatted}</span>`;
             }
           } else if (formatted.includes('<br>')) {
@@ -200,10 +202,35 @@
       tableRows = [];
     }
 
+    function flushCodeBlock() {
+      if (!inCodeBlock) return;
+      html.push(`<pre class="med-raw-block">${escapeHtml(codeBlockLines.join('\n'))}</pre>`);
+      inCodeBlock = false;
+      codeBlockLines = [];
+    }
+
     const todayLabel = new Date().toISOString().slice(0, 10);
 
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
+      const rawLine = lines[i];
+      const line = rawLine.trim();
+
+      if (line.startsWith('```')) {
+        if (inCodeBlock) {
+          flushCodeBlock();
+        } else {
+          flushTable();
+          flushMetaRows();
+          flushOrderedList();
+          inCodeBlock = true;
+          codeBlockLines = [];
+        }
+        continue;
+      }
+      if (inCodeBlock) {
+        codeBlockLines.push(rawLine);
+        continue;
+      }
 
       if (line.startsWith('|')) {
         flushMetaRows();
@@ -247,7 +274,7 @@
             </div>
             <div class="med-report-meta-stamp">
               출력 기준일: ${todayLabel}<br>
-              판정 기준: WAO 2020
+              참고 기준: WAO 2020 (최종 판단: 전문의)
             </div>
           </div>
         `);
@@ -266,6 +293,7 @@
       }
     }
 
+    flushCodeBlock();
     flushTable();
     flushMetaRows();
     flushOrderedList();
@@ -273,43 +301,62 @@
   }
 
 
-  // ------------------ 에피소드 목록 및 개별 보고서 ------------------
+  // ------------------ 에피소드 목록 (페이징) 및 개별 보고서 ------------------
+  let cachedEpisodesList = [];
+  const episodeListPageState = { page: 1, pageSize: 6 };
+
+  function renderEpisodeCards() {
+    const listEl = document.getElementById('episodeList');
+    if (!cachedEpisodesList || cachedEpisodesList.length === 0) {
+      listEl.innerHTML = '<div style="color: var(--text-muted); padding: 8px;">등록된 에피소드 기록이 없습니다.</div>';
+      renderPaginationBar('episodeListPagination', episodeListPageState, 0, renderEpisodeCards, [6, 12, 24]);
+      return;
+    }
+    const { slice, total } = paginateList(cachedEpisodesList, episodeListPageState);
+    listEl.innerHTML = '';
+    slice.forEach(ep => {
+      const card = document.createElement('div');
+      card.className = `episode-card ${ep.id === selectedEpisodeId ? 'selected' : ''}`;
+      card.onclick = () => {
+        selectedEpisodeId = ep.id;
+        renderEpisodeCards();
+        if (currentReportMode === 'episode') loadReport(selectedEpisodeId);
+      };
+      const organBadge = ep.is_anaphylaxis_suspected
+        ? `<span class="pill pill-warning">다발 계통 (${ep.affected_organ_count}계통)</span>`
+        : `<span class="pill pill-neutral">단일 계통 (${ep.affected_organ_count}계통)</span>`;
+      const epipenBadge = ep.epinephrine_used
+        ? `<span class="pill pill-safe">에피네프린 투여</span>`
+        : `<span class="pill pill-neutral">에피네프린 미사용</span>`;
+      card.innerHTML = `
+        <div class="episode-card-header">
+          <span class="episode-date">${escapeHtml(ep.incident_date)}</span>
+          <span class="episode-time">${escapeHtml(ep.onset_time)}</span>
+        </div>
+        <div class="episode-triggers"><strong>추정 유발:</strong> ${escapeHtml(ep.suspected_triggers || '미기재')}</div>
+        <div class="episode-badges">${organBadge}${epipenBadge}</div>
+      `;
+      listEl.appendChild(card);
+    });
+    renderPaginationBar('episodeListPagination', episodeListPageState, total, renderEpisodeCards, [6, 12, 24]);
+  }
+
   function loadEpisodes() {
     fetch('/api/episodes')
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(episodes => {
-        const listEl = document.getElementById('episodeList');
-        if (!episodes || episodes.length === 0) {
-          listEl.innerHTML = '<div style="color: var(--text-muted); padding: 8px;">등록된 에피소드 기록이 없습니다.</div>';
+        cachedEpisodesList = episodes || [];
+        if (cachedEpisodesList.length === 0) {
+          renderEpisodeCards();
           if (currentReportMode === 'episode') {
             document.getElementById('reportBox').innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 28px;">등록된 기록이 없습니다.</div>';
           }
           return;
         }
-        listEl.innerHTML = '';
-        if (!selectedEpisodeId || !episodes.some(e => e.id === selectedEpisodeId)) {
-          selectedEpisodeId = episodes[0].id;
+        if (!selectedEpisodeId || !cachedEpisodesList.some(e => e.id === selectedEpisodeId)) {
+          selectedEpisodeId = cachedEpisodesList[0].id;
         }
-        episodes.forEach(ep => {
-          const card = document.createElement('div');
-          card.className = `episode-card ${ep.id === selectedEpisodeId ? 'selected' : ''}`;
-          card.onclick = () => { selectedEpisodeId = ep.id; loadEpisodes(); };
-          const organBadge = ep.is_anaphylaxis_suspected
-            ? `<span class="pill pill-danger">WAO 충족 (${ep.affected_organ_count}계통)</span>`
-            : `<span class="pill pill-warning">단일 (${ep.affected_organ_count}계통)</span>`;
-          const epipenBadge = ep.epinephrine_used
-            ? `<span class="pill pill-safe">에피네프린 투여</span>`
-            : `<span class="pill pill-danger">에피네프린 미사용</span>`;
-          card.innerHTML = `
-            <div class="episode-card-header">
-              <span class="episode-date">${escapeHtml(ep.incident_date)}</span>
-              <span class="episode-time">${escapeHtml(ep.onset_time)}</span>
-            </div>
-            <div class="episode-triggers"><strong>유발:</strong> ${escapeHtml(ep.suspected_triggers || '미기재')}</div>
-            <div class="episode-badges">${organBadge}${epipenBadge}</div>
-          `;
-          listEl.appendChild(card);
-        });
+        renderEpisodeCards();
         if (currentReportMode === 'episode') loadReport(selectedEpisodeId);
       })
       .catch(err => {
@@ -385,6 +432,8 @@
             .med-badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
             .med-badge-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
             .med-badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+            .med-badge-neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+            .med-raw-block { background: #f8fafc; border: 1px solid #94a3b8; border-left: 3px solid #334155; padding: 7px 9px; margin: 4px 0 7px 0; font-family: inherit; font-size: 10.5px; line-height: 1.42; white-space: pre-wrap; word-break: break-word; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .chk-box { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 2px; vertical-align: -2px; margin: 0 2px; font-size: 9px; font-weight: 900; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .chk-box.chk-checked { background: #1d4ed8 !important; border: 1px solid #1e40af !important; color: #fff !important; }
             .chk-box.chk-unchecked { background: #fff !important; border: 1px solid #64748b !important; color: transparent !important; }

@@ -142,12 +142,15 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertEqual(analysis["total_episodes"], 1)
         self.assertIn("밀가루", analysis["allergen_frequency"])
 
-        # 의사용 리포트
+        # 의사용 리포트 (증상 무축소 + 과장 없는 중립 표현 검증)
         report = MedicalReporter.generate_markdown_report(episode, profile)
         self.assertIn("아나필락시스 및 FDEIA 경과 요약 보고서", report)
         self.assertIn("1700.0", report)
         self.assertIn("기립 시 시야 소실/흐림", report)
-        self.assertIn("충족 (다발 장기 침범)", report)
+        self.assertIn("2개 이상 계통 증상 보고", report)
+        self.assertIn("환자의 증상은 축소하지 않고", report)
+        self.assertNotIn("기도협착 위험", report)
+        self.assertNotIn("처방 권고", report)
 
     def test_timer_target_time_and_meal_edit(self):
         """목표 완료 시각 계산 및 타이머 등록 후 식단 수정 동기화 검증"""

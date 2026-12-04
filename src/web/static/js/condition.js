@@ -116,44 +116,53 @@
     }).catch(err => alert('저장 오류: ' + err));
   }
 
+  let cachedConditionLogs = [];
+  const condHistoryPageState = { page: 1, pageSize: 10 };
+
   function loadConditionHistory() {
-    fetch('/api/status/history?limit=50')
+    fetch('/api/status/history?limit=500')
       .then(r => r.json())
       .then(logs => {
-        logs = logs || [];
-        document.getElementById('condHistoryCount').innerText = logs.length;
-        document.getElementById('condStatTotal').innerText = `${logs.length}회`;
-        const alertCnt = logs.filter(l => l.anaphylaxis_status !== 'NORMAL' || l.asthma_status !== 'NORMAL').length;
+        cachedConditionLogs = logs || [];
+        document.getElementById('condHistoryCount').innerText = cachedConditionLogs.length;
+        document.getElementById('condStatTotal').innerText = `${cachedConditionLogs.length}회`;
+        const alertCnt = cachedConditionLogs.filter(l => l.anaphylaxis_status !== 'NORMAL' || l.asthma_status !== 'NORMAL').length;
         document.getElementById('condStatAlert').innerText = `${alertCnt}회`;
-        const avgFat = logs.length ? (logs.reduce((acc, l) => acc + (l.fatigue_level || 1), 0) / logs.length).toFixed(1) : '0.0';
+        const avgFat = cachedConditionLogs.length ? (cachedConditionLogs.reduce((acc, l) => acc + (l.fatigue_level || 1), 0) / cachedConditionLogs.length).toFixed(1) : '0.0';
         document.getElementById('condStatFatigue').innerText = `${avgFat} / 5`;
-
-        const tbody = document.getElementById('condHistoryTableBody');
-        if (!logs.length) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">저장된 컨디션 기록이 없습니다.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = logs.map(l => {
-          const dt = String(l.recorded_at || '').slice(0, 16).replace('T', ' ');
-          const anaCls = l.anaphylaxis_status === 'NORMAL' ? 'pill-safe' : (l.anaphylaxis_status === 'ACUTE' ? 'pill-danger' : 'pill-warning');
-          const astCls = l.asthma_status === 'NORMAL' ? 'pill-safe' : (l.asthma_status === 'CRITICAL' ? 'pill-danger' : 'pill-warning');
-          const cofs = [];
-          if (l.cold_flu_active) cofs.push('감기');
-          if (l.menstruation_active) cofs.push('생리');
-          if (l.nsaids_taken) cofs.push('NSAIDs');
-          return `
-            <tr>
-              <td style="white-space:nowrap;">${escapeHtml(dt)}</td>
-              <td><span class="pill ${anaCls}">${escapeHtml(STATUS_LABELS[l.anaphylaxis_status] || l.anaphylaxis_status)}</span></td>
-              <td><span class="pill ${astCls}">${escapeHtml(STATUS_LABELS[l.asthma_status] || l.asthma_status)}</span></td>
-              <td>${cofs.length ? cofs.map(c => `<span class="pill pill-warning" style="margin-right:3px;">${c}</span>`).join('') : '<span style="color:var(--text-muted);">없음</span>'}</td>
-              <td style="white-space:nowrap;">${l.fatigue_level}단계</td>
-              <td>${escapeHtml(l.notes || '-')}</td>
-              <td><button class="btn-sm-del" onclick="deleteConditionLog(${l.id})">삭제</button></td>
-            </tr>
-          `;
-        }).join('');
+        renderConditionHistoryTable();
       }).catch(() => {});
+  }
+
+  function renderConditionHistoryTable() {
+    const tbody = document.getElementById('condHistoryTableBody');
+    if (!cachedConditionLogs.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">저장된 컨디션 기록이 없습니다.</td></tr>';
+      renderPaginationBar('condHistoryPagination', condHistoryPageState, 0, renderConditionHistoryTable);
+      return;
+    }
+    const { slice, total } = paginateList(cachedConditionLogs, condHistoryPageState);
+    tbody.innerHTML = slice.map(l => {
+      const dt = String(l.recorded_at || '').slice(0, 16).replace('T', ' ');
+      const anaCls = l.anaphylaxis_status === 'NORMAL' ? 'pill-safe' : (l.anaphylaxis_status === 'ACUTE' ? 'pill-danger' : 'pill-warning');
+      const astCls = l.asthma_status === 'NORMAL' ? 'pill-safe' : (l.asthma_status === 'CRITICAL' ? 'pill-danger' : 'pill-warning');
+      const cofs = [];
+      if (l.cold_flu_active) cofs.push('감기');
+      if (l.menstruation_active) cofs.push('생리');
+      if (l.nsaids_taken) cofs.push('NSAIDs');
+      return `
+        <tr>
+          <td style="white-space:nowrap;">${escapeHtml(dt)}</td>
+          <td><span class="pill ${anaCls}">${escapeHtml(STATUS_LABELS[l.anaphylaxis_status] || l.anaphylaxis_status)}</span></td>
+          <td><span class="pill ${astCls}">${escapeHtml(STATUS_LABELS[l.asthma_status] || l.asthma_status)}</span></td>
+          <td>${cofs.length ? cofs.map(c => `<span class="pill pill-warning" style="margin-right:3px;">${c}</span>`).join('') : '<span style="color:var(--text-muted);">없음</span>'}</td>
+          <td style="white-space:nowrap;">${l.fatigue_level}단계</td>
+          <td>${escapeHtml(l.notes || '-')}</td>
+          <td><button class="btn-sm-del" onclick="deleteConditionLog(${l.id})">삭제</button></td>
+        </tr>
+      `;
+    }).join('');
+    renderPaginationBar('condHistoryPagination', condHistoryPageState, total, renderConditionHistoryTable, [10, 20, 50]);
   }
 
   function deleteConditionLog(id) {

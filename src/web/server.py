@@ -594,7 +594,7 @@ def create_app(
         _user: Dict[str, Any] = auth_patient,
         limit: int = Query(default=50),
     ):
-        return store.get_condition_status_history(limit=max(1, min(limit, 200)))
+        return store.get_condition_status_history(limit=max(1, min(limit, 1000)))
 
     @app.post("/api/status")
     def post_status(
@@ -682,7 +682,7 @@ def create_app(
         _user: Dict[str, Any] = auth_patient,
         limit: int = Query(default=100),
     ):
-        return store.get_timer_history(limit=max(1, min(limit, 500)))
+        return store.get_timer_history(limit=max(1, min(limit, 1000)))
 
     @app.post("/api/timer/history")
     def post_timer_history(

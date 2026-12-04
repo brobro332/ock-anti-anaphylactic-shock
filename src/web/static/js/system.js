@@ -8,6 +8,55 @@
     return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
   }
 
+  let cachedSysEpVals = [];
+  let cachedBackupsList = [];
+  const sysEpValPageState = { page: 1, pageSize: 10 };
+  const backupsPageState = { page: 1, pageSize: 10 };
+
+  function renderSysEpValTable() {
+    const epArea = document.getElementById('sysEpisodeValidationArea');
+    if (!cachedSysEpVals.length) {
+      epArea.style.display = 'none';
+      renderPaginationBar('sysEpValPagination', sysEpValPageState, 0, renderSysEpValTable);
+      return;
+    }
+    epArea.style.display = 'block';
+    const { slice, total } = paginateList(cachedSysEpVals, sysEpValPageState);
+    document.getElementById('sysEpValBody').innerHTML = slice.map(ev => `
+      <tr>
+        <td>${escapeHtml(ev.episode_id)}</td>
+        <td>${escapeHtml(ev.incident_date)}</td>
+        <td><span class="pill ${ev.is_valid ? 'pill-safe' : 'pill-danger'}">${ev.is_valid ? '유효' : '오류'}</span></td>
+        <td><span class="pill ${ev.wao_met ? 'pill-warning' : 'pill-neutral'}">${ev.wao_met ? '2계통 이상 (WAO 참고)' : '단일 계통'}</span></td>
+        <td>오류 ${ev.errors.length} / 경고 ${ev.warnings.length}</td>
+      </tr>
+    `).join('');
+    renderPaginationBar('sysEpValPagination', sysEpValPageState, total, renderSysEpValTable, [10, 20, 50]);
+  }
+
+  function renderBackupsTable() {
+    const tbody = document.getElementById('backupsTableBody');
+    if (!cachedBackupsList.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">보관된 스냅샷이 없습니다.</td></tr>';
+      renderPaginationBar('backupsPagination', backupsPageState, 0, renderBackupsTable);
+      return;
+    }
+    const { slice, total } = paginateList(cachedBackupsList, backupsPageState);
+    tbody.innerHTML = slice.map(b => `
+      <tr>
+        <td><strong>${escapeHtml(b.filename)}</strong></td>
+        <td><span class="pill pill-info">${escapeHtml(b.type)}</span></td>
+        <td style="white-space:nowrap;">${formatBytes(b.size_bytes)}</td>
+        <td style="white-space:nowrap;">${escapeHtml(b.modified_at)}</td>
+        <td style="white-space:nowrap;">
+          <a href="/api/system/backup/download?file=${encodeURIComponent(b.filename)}" class="btn-sm-edit" style="text-decoration:none;">다운로드</a>
+          ${b.filename.endsWith('.db') ? `<button class="btn-sm-del" style="background:#fef3c7; color:#92400e;" onclick="restoreFromSnapshot('${escapeHtml(b.filename)}')">복원</button>` : ''}
+        </td>
+      </tr>
+    `).join('');
+    renderPaginationBar('backupsPagination', backupsPageState, total, renderBackupsTable, [10, 20, 50]);
+  }
+
   function runSystemVerify() {
     fetch('/api/system/verify')
       .then(r => r.json())
@@ -42,22 +91,8 @@
           `;
         }).join('');
 
-        const epVals = data.episode_validations || [];
-        const epArea = document.getElementById('sysEpisodeValidationArea');
-        if (epVals.length > 0) {
-          epArea.style.display = 'block';
-          document.getElementById('sysEpValBody').innerHTML = epVals.map(ev => `
-            <tr>
-              <td>${escapeHtml(ev.episode_id)}</td>
-              <td>${escapeHtml(ev.incident_date)}</td>
-              <td><span class="pill ${ev.is_valid ? 'pill-safe' : 'pill-danger'}">${ev.is_valid ? '유효' : '오류'}</span></td>
-              <td><span class="pill ${ev.wao_met ? 'pill-danger' : 'pill-neutral'}">${ev.wao_met ? '아나필락시스 충족' : '단일 계통'}</span></td>
-              <td>오류 ${ev.errors.length} / 경고 ${ev.warnings.length}</td>
-            </tr>
-          `).join('');
-        } else {
-          epArea.style.display = 'none';
-        }
+        cachedSysEpVals = data.episode_validations || [];
+        renderSysEpValTable();
       }).catch(err => alert('검증 실행 오류: ' + err));
   }
 
@@ -65,24 +100,8 @@
     fetch('/api/system/backups')
       .then(r => r.json())
       .then(data => {
-        const list = data.backups || [];
-        const tbody = document.getElementById('backupsTableBody');
-        if (!list.length) {
-          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">보관된 스냅샷이 없습니다.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = list.map(b => `
-          <tr>
-            <td><strong>${escapeHtml(b.filename)}</strong></td>
-            <td><span class="pill pill-info">${escapeHtml(b.type)}</span></td>
-            <td style="white-space:nowrap;">${formatBytes(b.size_bytes)}</td>
-            <td style="white-space:nowrap;">${escapeHtml(b.modified_at)}</td>
-            <td style="white-space:nowrap;">
-              <a href="/api/system/backup/download?file=${encodeURIComponent(b.filename)}" class="btn-sm-edit" style="text-decoration:none;">다운로드</a>
-              ${b.filename.endsWith('.db') ? `<button class="btn-sm-del" style="background:#fef3c7; color:#92400e;" onclick="restoreFromSnapshot('${escapeHtml(b.filename)}')">복원</button>` : ''}
-            </td>
-          </tr>
-        `).join('');
+        cachedBackupsList = data.backups || [];
+        renderBackupsTable();
       }).catch(() => {});
   }
 
