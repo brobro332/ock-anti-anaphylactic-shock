@@ -121,10 +121,39 @@ input[type="password"]:focus {
   border-radius: 9999px;
   white-space: nowrap;
 }
+.user-chip-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.user-chip-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+.sidebar-mobile-actions {
+  display: none;
+}
 
 @media (max-width: 900px) {
   .header-brand-right h1 { display: none; }
-  .header-user-bar { border-left: none; padding-left: 0; gap: 4px; }
-  .user-chip { font-size: 0.7rem; padding: 3px 6px; }
-  .header-user-bar .btn-sm { padding: 4px 7px; font-size: 0.72rem; }
+  .header-desktop-action { display: none; }
+  .header-user-bar {
+    border-left: none;
+    padding-left: 0;
+    gap: 4px;
+    min-width: 0;
+  }
+  .user-chip {
+    font-size: 0.72rem;
+    padding: 4px 8px;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar-mobile-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
 }

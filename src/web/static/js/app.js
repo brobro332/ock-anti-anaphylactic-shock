@@ -146,6 +146,10 @@
     const targetPane = document.getElementById(`view-${tabId}`);
     if (targetPane) targetPane.classList.add('active-view');
 
+    const mainEl = document.querySelector('main.app-main');
+    if (mainEl) mainEl.scrollTop = 0;
+    window.scrollTo(0, 0);
+
     renderMobileBottomNav(currentRole);
 
     if (tabId === 'report') {

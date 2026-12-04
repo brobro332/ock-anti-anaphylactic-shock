@@ -29,18 +29,21 @@
 * [01. 프로젝트 기획서 및 PRD (docs/01_project_charter_and_prd.md)](file:///d:/workspace/ock-anaphylactic-shock/docs/01_project_charter_and_prd.md)
 * [02. 기술 아키텍처 및 데이터 모델 설계서 (docs/02_technical_architecture_and_data_model.md)](file:///d:/workspace/ock-anaphylactic-shock/docs/02_technical_architecture_and_data_model.md)
 * [03. 임상 가이드라인 및 인과관계 분석 엔진 명세서 (docs/03_clinical_guidelines_and_causal_engine.md)](file:///d:/workspace/ock-anaphylactic-shock/docs/03_clinical_guidelines_and_causal_engine.md)
+* [04. 클라우드 및 서버 배포 가이드 (docs/04_deployment_guide.md)](docs/04_deployment_guide.md)
+* [05. 아키텍처 현대화 및 PWA 도입 로드맵 (docs/05_architecture_migration_and_pwa_roadmap.md)](docs/05_architecture_migration_and_pwa_roadmap.md)
 * [샘플 전문의 임상 요약 보고서 (docs/sample_doctor_report.md)](file:///d:/workspace/ock-anaphylactic-shock/docs/sample_doctor_report.md)
 
 ---
 
 ## 🚀 3. 사용 방법
 
-### 3.1 로컬 대시보드 웹 실행 (외부 설치 불필요!)
-파이썬 내장 라이브러리로 구동되므로 별도 패키지 설치 없이 즉시 실행됩니다:
+### 3.1 로컬 대시보드 웹 실행 (FastAPI + Uvicorn)
+의존성 설치 후 바로 실행됩니다:
 ```bash
-python run_dashboard.py
+pip install -r requirements.txt
+python run_dashboard.py 3003
 ```
-브라우저에서 `http://localhost:8080` 접속 시:
+브라우저에서 `http://localhost:3003` 접속 시 (API 문서: `http://localhost:3003/api/docs`):
 * **식후 안전 시간 카운트다운 타이머** (기본 4시간, 슬라이더 조절)
 * **다중 질환 상태 실시간 토글 관리기** (아나필락시스, 천식, 감기/생리/피로)
 * **의사용 임상 요약서 원클릭 인쇄/PDF 저장**

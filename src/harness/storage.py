@@ -918,9 +918,10 @@ class StorageManager:
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("DELETE FROM timer_history_logs WHERE id = ?", (history_id,))
+            deleted = cur.rowcount > 0
             cur.execute("UPDATE active_timer_state SET current_history_id = NULL WHERE id = 1 AND current_history_id = ?", (history_id,))
             conn.commit()
-            return cur.rowcount > 0
+            return deleted
 
     # ------------------ 식단 데이터 분석 ------------------
     def get_meal_analytics(self, episodes: Optional[List[Episode]] = None) -> Dict[str, Any]:

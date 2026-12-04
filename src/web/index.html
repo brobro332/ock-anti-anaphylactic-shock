@@ -14,7 +14,7 @@
   <div class="auth-card">
     <div class="auth-brand">
       <h1>아나필락시스 센티넬</h1>
-      <p>Medical SafeGuard | 인증된 사용자 전용 대시보드</p>
+      <p>인증된 사용자 전용 대시보드</p>
     </div>
 
     <div class="auth-tabs">
@@ -125,7 +125,7 @@
 <!-- AUTHENTICATED APPLICATION SHELL -->
 <div id="appShell" style="display: none; flex-direction: column; min-height: 100vh;">
 
-<!-- TOPBAR HEADER: LEFT = ROLE MENU, RIGHT = TITLE + DIAGNOSIS BADGES -->
+<!-- TOPBAR HEADER: LEFT = ROLE MENU, RIGHT = BRAND + USER CONTROLS -->
 <header class="app-header">
   <div class="header-nav-left">
     <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="메뉴 열기">
@@ -142,19 +142,12 @@
   </div>
 
   <div class="header-brand-right">
-    <div class="header-badges">
-      <span class="badge badge-fdeia">FDEIA 확진</span>
-      <span class="badge badge-asthma">천식 확진</span>
+    <h1>아나필락시스 센티넬</h1>
+    <div class="header-user-bar">
+      <button type="button" id="headerUserChip" class="user-chip user-chip-btn" onclick="openAccountModal()" title="내 계정 설정">-</button>
+      <button type="button" class="btn btn-outline btn-sm header-desktop-action" onclick="openAccountModal()">계정설정</button>
+      <button type="button" class="btn btn-outline btn-sm header-desktop-action" onclick="logoutUser()">로그아웃</button>
     </div>
-    <h1>
-      아나필락시스 센티넬
-      <span class="sub-title">Medical SafeGuard</span>
-    </h1>
-      <div class="header-user-bar">
-        <span id="headerUserChip" class="user-chip">-</span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openAccountModal()">계정설정</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="logoutUser()">로그아웃</button>
-      </div>
   </div>
 </header>
 
@@ -165,13 +158,7 @@
   <!-- SIDEBAR NAVIGATION -->
   <aside id="appSidebar" class="app-sidebar">
     <div class="sidebar-mobile-header">
-      <div>
-        <strong style="font-size: 0.92rem; color: #0f172a;">아나필락시스 센티넬</strong>
-        <div style="display: flex; gap: 4px; margin-top: 4px;">
-          <span class="badge badge-fdeia">FDEIA 확진</span>
-          <span class="badge badge-asthma">천식 확진</span>
-        </div>
-      </div>
+      <strong style="font-size: 0.92rem; color: #0f172a;">아나필락시스 센티넬</strong>
       <button type="button" class="sidebar-close-btn" onclick="closeMobileSidebar()" aria-label="메뉴 닫기">
         <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
@@ -238,6 +225,10 @@
     </nav>
 
     <div class="sidebar-footer">
+      <div class="sidebar-mobile-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeMobileSidebar(); openAccountModal();">계정설정</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeMobileSidebar(); logoutUser();">로그아웃</button>
+      </div>
       <div style="margin-bottom: 3px;">
         <span class="status-dot online"></span>
         <strong style="color: #0f172a;">로컬 서버</strong> 정상 가동 중
