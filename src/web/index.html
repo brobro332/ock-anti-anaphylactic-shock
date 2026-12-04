@@ -407,7 +407,7 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('meals')">식단 분석·사전 플래너 보기</button>
           </div>
           <div id="historyTableContainer" class="table-container" style="display: block;">
-            <table class="data-table mobile-card-table">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>기록일</th>
@@ -733,7 +733,7 @@
         </div>
 
         <div class="table-container" style="max-height: 320px;">
-          <table class="data-table mobile-card-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th>기록 일시</th>
@@ -1110,7 +1110,7 @@
           신규 가입 신청자는 기본적으로 <strong>환자 권한</strong>으로 신청되며, 관리자 승인 전까지 로그인할 수 없습니다.
         </p>
         <div class="table-container" style="max-height: 220px;">
-          <table class="data-table mobile-card-table">
+          <table class="data-table">
             <thead><tr><th>아이디</th><th>표시 이름</th><th>신청 일시</th><th>승인 권한</th><th>처리</th></tr></thead>
             <tbody id="adminPendingTableBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted);">불러오는 중...</td></tr></tbody>
           </table>
@@ -1124,7 +1124,7 @@
           관리자는 본인을 포함한 모든 계정의 비밀번호 초기화, 권한 변경(환자/보호자/관리자), 계정 정지가 가능합니다. (권한 규칙: 환자=환자+보호자, 보호자=보호자만, 관리자=전체)
         </p>
         <div class="table-container" style="max-height: 280px;">
-          <table class="data-table mobile-card-table">
+          <table class="data-table">
             <thead><tr><th>아이디</th><th>이름</th><th>권한</th><th>상태</th><th>활성 세션</th><th>최근 로그인</th><th>관리</th></tr></thead>
             <tbody id="adminUsersTableBody"><tr><td colspan="7" style="text-align:center; color:var(--text-muted);">불러오는 중...</td></tr></tbody>
           </table>
@@ -1141,7 +1141,7 @@
           비정상 접속이나 악성 유저가 의심되면 특정 세션을 즉시 종료하거나, 해당 계정의 모든 세션을 끊고 계정을 정지(SUSPENDED)할 수 있습니다.
         </p>
         <div class="table-container" style="max-height: 300px;">
-          <table class="data-table mobile-card-table">
+          <table class="data-table">
             <thead><tr><th>계정</th><th>권한</th><th>접속 IP</th><th>기기/브라우저</th><th>최근 활동</th><th>만료 예정</th><th>제어</th></tr></thead>
             <tbody id="adminSessionsTableBody"><tr><td colspan="7" style="text-align:center; color:var(--text-muted);">불러오는 중...</td></tr></tbody>
           </table>
@@ -1166,7 +1166,7 @@
         <div id="sysTableCountsGrid" class="grid-4" style="margin-bottom: 14px;"></div>
 
         <div class="table-container" style="max-height: 260px;">
-          <table class="data-table mobile-card-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th>검증 항목</th>
@@ -1183,7 +1183,7 @@
         <div id="sysEpisodeValidationArea" style="margin-top: 12px; display: none;">
           <strong style="font-size: 0.84rem; color: #334155;">에피소드별 WAO 2020 임상 정합성 검증 내역</strong>
           <div class="table-container" style="max-height: 200px; margin-top: 6px;">
-            <table class="data-table mobile-card-table">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>에피소드 ID</th>
@@ -1247,7 +1247,7 @@
           <button type="button" class="btn btn-outline btn-sm" onclick="loadBackupsList()">목록 갱신</button>
         </h2>
         <div class="table-container" style="max-height: 260px;">
-          <table class="data-table mobile-card-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th>파일명</th>
