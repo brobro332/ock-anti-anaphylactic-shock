@@ -31,8 +31,15 @@
         const heroTipEl = document.getElementById('mealHeroTip');
 
         if (heroPctEl) {
-          heroPctEl.innerText = total ? `${safePct}%` : '-';
-          heroPctEl.style.color = !total ? 'var(--text-muted)' : (safePct >= 70 ? 'var(--safe)' : (safePct >= 40 ? 'var(--warning)' : 'var(--danger)'));
+          if (total > 0) {
+            heroPctEl.classList.remove('meal-hero-empty');
+            heroPctEl.innerText = `${safePct}%`;
+            heroPctEl.style.color = safePct >= 70 ? 'var(--safe)' : (safePct >= 40 ? 'var(--warning)' : 'var(--danger)');
+          } else {
+            heroPctEl.classList.add('meal-hero-empty');
+            heroPctEl.innerText = '기록 없음';
+            heroPctEl.style.color = '';
+          }
         }
         if (heroSubEl) {
           heroSubEl.innerText = total

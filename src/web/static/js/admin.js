@@ -30,17 +30,17 @@ function renderAdminPendingTable() {
   const { slice, total } = paginateList(cachedAdminPending, adminPendingPageState);
   pBody.innerHTML = slice.map(u => `
     <tr>
-      <td><strong>${escapeHtml(u.username)}</strong></td>
-      <td>${escapeHtml(u.display_name)}</td>
-      <td style="white-space:nowrap;">${escapeHtml(String(u.created_at || '').slice(0, 16).replace('T', ' '))}</td>
-      <td>
+      <td data-label="아이디"><strong>${escapeHtml(u.username)}</strong></td>
+      <td data-label="표시 이름">${escapeHtml(u.display_name)}</td>
+      <td data-label="신청 일시" style="white-space:nowrap;">${escapeHtml(String(u.created_at || '').slice(0, 16).replace('T', ' '))}</td>
+      <td data-label="승인 권한">
         <select id="approveRole_${u.id}" style="width:110px; padding:4px; font-size:0.78rem;">
           <option value="patient" selected>환자</option>
           <option value="caregiver">보호자</option>
           <option value="admin">관리자</option>
         </select>
       </td>
-      <td style="white-space:nowrap;">
+      <td data-label="처리" class="td-actions" style="white-space:nowrap;">
         <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="adminApproveUser(${u.id})">승인</button>
         <button class="btn-sm-del" onclick="adminRejectUser(${u.id})">거절</button>
       </td>
@@ -68,19 +68,19 @@ function renderAdminUsersTable() {
           : '');
     return `
       <tr>
-        <td><strong>${escapeHtml(u.username)}</strong> ${isSelf ? '<span class="pill pill-info">본인</span>' : ''}</td>
-        <td>${escapeHtml(u.display_name)}</td>
-        <td>
+        <td data-label="아이디"><strong>${escapeHtml(u.username)}</strong> ${isSelf ? '<span class="pill pill-info">본인</span>' : ''}</td>
+        <td data-label="이름">${escapeHtml(u.display_name)}</td>
+        <td data-label="권한">
           <select onchange="adminChangeUserRole(${u.id}, this.value)" style="width:105px; padding:4px; font-size:0.78rem;">
             <option value="patient" ${u.role==='patient'?'selected':''}>환자</option>
             <option value="caregiver" ${u.role==='caregiver'?'selected':''}>보호자</option>
             <option value="admin" ${u.role==='admin'?'selected':''}>관리자</option>
           </select>
         </td>
-        <td>${USER_STATUS_BADGES[u.status] || escapeHtml(u.status)}</td>
-        <td>${u.active_sessions || 0}개</td>
-        <td style="white-space:nowrap;">${escapeHtml(lastLogin)}</td>
-        <td style="white-space:nowrap;">
+        <td data-label="상태">${USER_STATUS_BADGES[u.status] || escapeHtml(u.status)}</td>
+        <td data-label="활성 세션">${u.active_sessions || 0}개</td>
+        <td data-label="최근 로그인" style="white-space:nowrap;">${escapeHtml(lastLogin)}</td>
+        <td data-label="관리" class="td-actions" style="white-space:nowrap;">
           <button class="btn-sm-edit" onclick="adminResetPassword(${u.id}, '${escapeHtml(u.username)}')">비번 초기화</button>
           ${toggleStatusBtn}
         </td>
@@ -190,13 +190,13 @@ function renderAdminSessionsTable() {
     const absExp = String(s.absolute_expires_at || '').slice(0, 10);
     return `
       <tr>
-        <td><strong>${escapeHtml(s.username)}</strong> ${s.is_current ? '<span class="pill pill-info">현재 세션</span>' : ''}</td>
-        <td><span class="pill pill-neutral">${escapeHtml(ROLE_DISPLAY_NAMES[s.role] || s.role)}</span></td>
-        <td style="white-space:nowrap;">${escapeHtml(s.ip_address || '-')}</td>
-        <td title="${escapeHtml(s.user_agent || '')}" style="white-space:nowrap;">${escapeHtml(uaSummary)}</td>
-        <td style="white-space:nowrap;">${escapeHtml(lastSeen)}</td>
-        <td style="white-space:nowrap;">${escapeHtml(exp)} (최대 ${escapeHtml(absExp)})</td>
-        <td style="white-space:nowrap;">
+        <td data-label="계정"><strong>${escapeHtml(s.username)}</strong> ${s.is_current ? '<span class="pill pill-info">현재 세션</span>' : ''}</td>
+        <td data-label="권한"><span class="pill pill-neutral">${escapeHtml(ROLE_DISPLAY_NAMES[s.role] || s.role)}</span></td>
+        <td data-label="접속 IP" style="white-space:nowrap;">${escapeHtml(s.ip_address || '-')}</td>
+        <td data-label="기기/브라우저" title="${escapeHtml(s.user_agent || '')}" style="white-space:nowrap;">${escapeHtml(uaSummary)}</td>
+        <td data-label="최근 활동" style="white-space:nowrap;">${escapeHtml(lastSeen)}</td>
+        <td data-label="만료 예정" style="white-space:nowrap;">${escapeHtml(exp)} (최대 ${escapeHtml(absExp)})</td>
+        <td data-label="제어" class="td-actions" style="white-space:nowrap;">
           <button class="btn-sm-edit" style="background:#e2e8f0; color:#334155;" onclick="adminRevokeSession(${s.id}, ${s.is_current ? 'true' : 'false'})">세션 끊기</button>
           ${(!s.is_current && (!currentUser || s.user_id !== currentUser.id)) ? `<button class="btn-sm-del" style="background:#991b1b; color:#fff; margin-left:4px;" onclick="adminRevokeAndSuspend(${s.user_id}, '${escapeHtml(s.username)}')">전체끊기+정지</button>` : ''}
         </td>

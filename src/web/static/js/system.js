@@ -24,11 +24,11 @@
     const { slice, total } = paginateList(cachedSysEpVals, sysEpValPageState);
     document.getElementById('sysEpValBody').innerHTML = slice.map(ev => `
       <tr>
-        <td>${escapeHtml(ev.episode_id)}</td>
-        <td>${escapeHtml(ev.incident_date)}</td>
-        <td><span class="pill ${ev.is_valid ? 'pill-safe' : 'pill-danger'}">${ev.is_valid ? '유효' : '오류'}</span></td>
-        <td><span class="pill ${ev.wao_met ? 'pill-warning' : 'pill-neutral'}">${ev.wao_met ? '2계통 이상 (WAO 참고)' : '단일 계통'}</span></td>
-        <td>오류 ${ev.errors.length} / 경고 ${ev.warnings.length}</td>
+        <td data-label="에피소드 ID">${escapeHtml(ev.episode_id)}</td>
+        <td data-label="발생일">${escapeHtml(ev.incident_date)}</td>
+        <td data-label="정합성"><span class="pill ${ev.is_valid ? 'pill-safe' : 'pill-danger'}">${ev.is_valid ? '유효' : '오류'}</span></td>
+        <td data-label="WAO 기준"><span class="pill ${ev.wao_met ? 'pill-warning' : 'pill-neutral'}">${ev.wao_met ? '2계통 이상 (WAO 참고)' : '단일 계통'}</span></td>
+        <td data-label="오류/경고">오류 ${ev.errors.length} / 경고 ${ev.warnings.length}</td>
       </tr>
     `).join('');
     renderPaginationBar('sysEpValPagination', sysEpValPageState, total, renderSysEpValTable, [10, 20, 50]);
@@ -44,11 +44,11 @@
     const { slice, total } = paginateList(cachedBackupsList, backupsPageState);
     tbody.innerHTML = slice.map(b => `
       <tr>
-        <td><strong>${escapeHtml(b.filename)}</strong></td>
-        <td><span class="pill pill-info">${escapeHtml(b.type)}</span></td>
-        <td style="white-space:nowrap;">${formatBytes(b.size_bytes)}</td>
-        <td style="white-space:nowrap;">${escapeHtml(b.modified_at)}</td>
-        <td style="white-space:nowrap;">
+        <td data-label="파일명"><strong>${escapeHtml(b.filename)}</strong></td>
+        <td data-label="유형"><span class="pill pill-info">${escapeHtml(b.type)}</span></td>
+        <td data-label="크기" style="white-space:nowrap;">${formatBytes(b.size_bytes)}</td>
+        <td data-label="생성 일시" style="white-space:nowrap;">${escapeHtml(b.modified_at)}</td>
+        <td data-label="관리" class="td-actions" style="white-space:nowrap;">
           <a href="/api/system/backup/download?file=${encodeURIComponent(b.filename)}" class="btn-sm-edit" style="text-decoration:none;">다운로드</a>
           ${b.filename.endsWith('.db') ? `<button class="btn-sm-del" style="background:#fef3c7; color:#92400e;" onclick="restoreFromSnapshot('${escapeHtml(b.filename)}')">복원</button>` : ''}
         </td>
@@ -84,9 +84,9 @@
           const cls = c.status === 'PASS' ? 'pill-safe' : (c.status === 'WARN' ? 'pill-warning' : 'pill-danger');
           return `
             <tr>
-              <td><strong>${escapeHtml(c.name)}</strong></td>
-              <td><span class="pill ${cls}">${escapeHtml(c.status)}</span></td>
-              <td>${escapeHtml(c.detail)}</td>
+              <td data-label="검증 항목"><strong>${escapeHtml(c.name)}</strong></td>
+              <td data-label="상태"><span class="pill ${cls}">${escapeHtml(c.status)}</span></td>
+              <td data-label="상세 결과">${escapeHtml(c.detail)}</td>
             </tr>
           `;
         }).join('');

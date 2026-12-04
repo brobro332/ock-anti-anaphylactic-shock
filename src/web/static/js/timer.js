@@ -388,31 +388,33 @@
     if (editingHistoryId === `${tablePrefix}_${l.id}`) {
       return `
         <tr style="background: #eff6ff;">
-          <td>${escapeHtml(recDate)}</td>
-          <td>
-            <div style="display:flex; gap:4px; min-width:200px;">
-              <select id="edType_${tablePrefix}_${l.id}" style="width:88px; padding:4px; font-size:0.78rem;">
+          <td data-label="기록일">${escapeHtml(recDate)}</td>
+          <td data-label="끼니 / 메뉴">
+            <div style="display:flex; gap:4px; width:100%;">
+              <select id="edType_${tablePrefix}_${l.id}" style="width:88px; padding:4px; font-size:0.78rem; flex-shrink:0;">
                 ${['아침','점심','저녁','간식/야식'].map(t => `<option value="${t}" ${l.meal_type===t?'selected':''}>${t}</option>`).join('')}
               </select>
               <input type="text" id="edDesc_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_desc || '')}" placeholder="식단 메뉴" style="padding:4px 6px; font-size:0.78rem;">
             </div>
           </td>
-          <td><input type="time" id="edTime_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:100px; padding:4px; font-size:0.78rem;"></td>
-          <td>
+          <td data-label="식사 시각"><input type="time" id="edTime_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:110px; padding:4px; font-size:0.78rem;"></td>
+          <td data-label="안전 시간">
             <input type="number" step="0.5" min="2" max="6" id="edHrs_${tablePrefix}_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;" title="기본 안전 시간">
-            <div style="margin-top:3px; white-space:nowrap;">
-              <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edCold_${tablePrefix}_${l.id}" ${cofTags.includes('감기')?'checked':''}>감기</label>
-              <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edPeriod_${tablePrefix}_${l.id}" ${cofTags.includes('생리')?'checked':''}>생리</label>
-              <label style="display:inline-flex; margin-right:4px; font-size:0.7rem;"><input type="checkbox" id="edNsaids_${tablePrefix}_${l.id}" ${cofTags.includes('NSAIDs')?'checked':''}>NSAIDs</label>
-              <label style="display:inline-flex; font-size:0.7rem;"><input type="checkbox" id="edFatigue_${tablePrefix}_${l.id}" ${cofTags.includes('고피로')?'checked':''}>고피로</label>
+            <div style="margin-top:3px; display:flex; flex-wrap:wrap; gap:4px;">
+              <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edCold_${tablePrefix}_${l.id}" ${cofTags.includes('감기')?'checked':''}>감기</label>
+              <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edPeriod_${tablePrefix}_${l.id}" ${cofTags.includes('생리')?'checked':''}>생리</label>
+              <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edNsaids_${tablePrefix}_${l.id}" ${cofTags.includes('NSAIDs')?'checked':''}>NSAIDs</label>
+              <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edFatigue_${tablePrefix}_${l.id}" ${cofTags.includes('고피로')?'checked':''}>고피로</label>
             </div>
           </td>
-          <td style="white-space:nowrap;">
-            <label style="display:inline-flex; margin-right:6px; font-size:0.75rem;"><input type="checkbox" id="edW_${tablePrefix}_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
-            <label style="display:inline-flex; margin-right:6px; font-size:0.75rem;"><input type="checkbox" id="edS_${tablePrefix}_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
-            <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edE_${tablePrefix}_${l.id}" ${tags.includes('계란')?'checked':''}>계란</label>
+          <td data-label="알레르겐">
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edW_${tablePrefix}_${l.id}" ${tags.includes('밀가루')?'checked':''}>밀</label>
+              <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edS_${tablePrefix}_${l.id}" ${tags.includes('새우')?'checked':''}>새우</label>
+              <label style="display:inline-flex; font-size:0.75rem;"><input type="checkbox" id="edE_${tablePrefix}_${l.id}" ${tags.includes('계란')?'checked':''}>계란</label>
+            </div>
           </td>
-          <td style="white-space:nowrap;">
+          <td data-label="관리" class="td-actions">
             <button class="btn-sm-edit" style="background:#059669; color:#fff;" onclick="saveHistoryRowEdit(${l.id}, '${tablePrefix}')">저장</button>
             <button class="btn-sm-del" style="background:#e2e8f0; color:#334155;" onclick="cancelHistoryRowEdit()">취소</button>
           </td>
@@ -427,12 +429,12 @@
 
     return `
       <tr>
-        <td style="white-space:nowrap;">${escapeHtml(recDate)}</td>
-        <td><strong>[${escapeHtml(l.meal_type || '식사')}]</strong> ${escapeHtml(l.meal_desc || '-')}</td>
-        <td style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
-        <td>${safetyHtml}</td>
-        <td>${algHtml}</td>
-        <td style="white-space:nowrap;">
+        <td data-label="기록일" style="white-space:nowrap;">${escapeHtml(recDate)}</td>
+        <td data-label="끼니 / 식단"><strong>[${escapeHtml(l.meal_type || '식사')}]</strong> ${escapeHtml(l.meal_desc || '-')}</td>
+        <td data-label="식사 시각" style="white-space:nowrap;">${escapeHtml(l.meal_time)}</td>
+        <td data-label="안전 시간">${safetyHtml}</td>
+        <td data-label="알레르겐">${algHtml}</td>
+        <td data-label="관리" class="td-actions" style="white-space:nowrap;">
           <button class="btn-sm-edit" onclick="startHistoryRowEdit(${l.id}, 'timer')">수정</button>
           <button class="btn-sm-del" onclick="deleteTimerHistory(${l.id})">삭제</button>
         </td>

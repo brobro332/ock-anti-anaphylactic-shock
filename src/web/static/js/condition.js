@@ -152,13 +152,13 @@
       if (l.nsaids_taken) cofs.push('NSAIDs');
       return `
         <tr>
-          <td style="white-space:nowrap;">${escapeHtml(dt)}</td>
-          <td><span class="pill ${anaCls}">${escapeHtml(STATUS_LABELS[l.anaphylaxis_status] || l.anaphylaxis_status)}</span></td>
-          <td><span class="pill ${astCls}">${escapeHtml(STATUS_LABELS[l.asthma_status] || l.asthma_status)}</span></td>
-          <td>${cofs.length ? cofs.map(c => `<span class="pill pill-warning" style="margin-right:3px;">${c}</span>`).join('') : '<span style="color:var(--text-muted);">없음</span>'}</td>
-          <td style="white-space:nowrap;">${l.fatigue_level}단계</td>
-          <td>${escapeHtml(l.notes || '-')}</td>
-          <td><button class="btn-sm-del" onclick="deleteConditionLog(${l.id})">삭제</button></td>
+          <td data-label="기록 일시" style="white-space:nowrap;">${escapeHtml(dt)}</td>
+          <td data-label="아나필락시스"><span class="pill ${anaCls}">${escapeHtml(STATUS_LABELS[l.anaphylaxis_status] || l.anaphylaxis_status)}</span></td>
+          <td data-label="천식"><span class="pill ${astCls}">${escapeHtml(STATUS_LABELS[l.asthma_status] || l.asthma_status)}</span></td>
+          <td data-label="보조 인자">${cofs.length ? cofs.map(c => `<span class="pill pill-warning" style="margin-right:3px;">${c}</span>`).join('') : '<span style="color:var(--text-muted);">없음</span>'}</td>
+          <td data-label="피로도" style="white-space:nowrap;">${l.fatigue_level}단계</td>
+          <td data-label="메모">${escapeHtml(l.notes || '-')}</td>
+          <td data-label="관리" class="td-actions"><button class="btn-sm-del" onclick="deleteConditionLog(${l.id})">삭제</button></td>
         </tr>
       `;
     }).join('');

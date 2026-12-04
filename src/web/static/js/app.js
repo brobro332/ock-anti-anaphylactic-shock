@@ -296,6 +296,7 @@ function bootAppData(user) {
     loadLatestConditionStatus();
     loadTimerHistory();
     loadConditionHistory();
+    if (typeof loadMealAnalytics === 'function') loadMealAnalytics();
   }
   if (allowed.includes('developer')) {
     if (typeof loadAdminUsers === 'function') loadAdminUsers();
