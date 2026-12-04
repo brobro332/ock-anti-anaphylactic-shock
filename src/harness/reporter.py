@@ -12,9 +12,10 @@ Core Clinical Reporting Principle:
 """
 
 import os
+import re
 from datetime import datetime
 from typing import List, Dict, Any, Optional
-from .models import Episode, PatientProfile
+from .models import Episode, PatientProfile, now_kst
 from .analyzer import CausalAnalyzer
 
 
@@ -104,7 +105,10 @@ class MedicalReporter:
 
     @staticmethod
     def _extract_patient_raw_excerpt(episode: Episode) -> Optional[str]:
-        """Reads the original hist markdown record verbatim (from section 2 onward if present)."""
+        """
+        Extracts the patient's verbatim original free-text memo from hist/YYYYMMDD.md
+        without duplicating the already-rendered structured sections (## 2. ①~④).
+        """
         raw_path = episode.raw_markdown_path
         if not raw_path or not os.path.isfile(raw_path):
             return None
@@ -116,10 +120,38 @@ class MedicalReporter:
         if not content:
             return None
 
-        # 고정 프로필(## 1.)은 보고서 상단과 중복되므로, 발생 원문(## 2.)부터 끝까지 무축소 발췌
         idx = content.find("## 2.")
-        excerpt = content[idx:].strip() if idx != -1 else content
-        return excerpt
+        body = content[idx:].strip() if idx != -1 else content
+
+        # 1) 명시적 원문 섹션(### ⑤ 환자 작성 원문 메모 등) 우선 추출
+        sec_match = re.search(
+            r"###\s*(?:⑤\s*)?(?:환자\s*작성\s*)?원[문본](?:\s*메모)?[^\n]*\n(.*)$",
+            body,
+            flags=re.DOTALL,
+        )
+        if sec_match:
+            sec_body = sec_match.group(1).strip()
+            fence_in_sec = re.search(r"(`{3,}|~{3,})[^\n]*\n(.*?)\n\1", sec_body, flags=re.DOTALL)
+            extracted = fence_in_sec.group(2).strip() if fence_in_sec else sec_body
+            if extracted:
+                return extracted
+
+        # 2) 파일 내 코드 블록(``` ... ```)으로 보존된 환자 원문 카톡/일기 메모 추출
+        fenced_blocks = re.findall(r"(`{3,}|~{3,})[^\n]*\n(.*?)\n\1", body, flags=re.DOTALL)
+        cleaned_blocks = [blk.strip() for _, blk in fenced_blocks if blk.strip()]
+        if cleaned_blocks:
+            return "\n\n".join(cleaned_blocks)
+
+        return None
+
+    @staticmethod
+    def _wrap_raw_fence(text: str) -> List[str]:
+        """Wraps verbatim raw text in a tilde fence guaranteed not to collide with content."""
+        fence_len = 4
+        while ("~" * fence_len) in text:
+            fence_len += 1
+        fence = "~" * fence_len
+        return [f"{fence}raw", text, fence]
 
     @classmethod
     def generate_markdown_report(cls, episode: Episode, profile: PatientProfile) -> str:
@@ -228,9 +260,7 @@ class MedicalReporter:
                 "---",
                 "",
                 f"## {next_sec}. 환자 기록 원문 (무축소 보존)",
-                "```raw",
-                raw_excerpt,
-                "```",
+                *cls._wrap_raw_fence(raw_excerpt),
             ])
             next_sec += 1
 
@@ -270,7 +300,7 @@ class MedicalReporter:
         """
         condition_logs = condition_logs or []
         meal_analytics = meal_analytics or {}
-        generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+        generated_at = now_kst().strftime("%Y-%m-%d %H:%M")
 
         total_eps = len(episodes)
         wao_count = sum(1 for e in episodes if e.symptoms.is_anaphylaxis_suspected)

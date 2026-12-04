@@ -13,6 +13,7 @@ import json
 import urllib.request
 import urllib.error
 from datetime import datetime
+from .models import now_kst
 from typing import Dict, Any, Optional
 
 def load_env_file(dotenv_path=".env"):
@@ -146,7 +147,7 @@ class ClinicalMemoConverter:
         - Optional use_ai=True polishes casual notes with Gemini AI when an API key is configured.
         """
         data = template_data or {}
-        incident_date = (data.get("incident_date") or "").strip() or datetime.now().strftime("%Y년 %m월 %d일")
+        incident_date = (data.get("incident_date") or "").strip() or now_kst().strftime("%Y년 %m월 %d일")
         onset_raw = (data.get("onset_time") or "").strip()
         onset_time = cls._normalize_time_text(onset_raw)
 
@@ -369,6 +370,19 @@ class ClinicalMemoConverter:
             "note": "간편 템플릿 입력값으로 즉시 정확하게 생성되었습니다."
         }
 
+    @staticmethod
+    def _append_original_memo_section(markdown: str, memo_text: str) -> str:
+        """Appends the user's verbatim memo at the end so original symptom wording is never lost."""
+        clean_memo = (memo_text or "").strip()
+        if not clean_memo:
+            return markdown
+        if "환자 작성 원문 메모" in markdown:
+            return markdown
+        fence = "```"
+        while fence in clean_memo:
+            fence += "`"
+        return f"{markdown.rstrip()}\n\n### ⑤ 환자 작성 원문 메모\n{fence}\n{clean_memo}\n{fence}"
+
     @classmethod
     def convert(
         cls,
@@ -377,7 +391,7 @@ class ClinicalMemoConverter:
         api_key: Optional[str] = None
     ) -> Dict[str, Any]:
         if not incident_date:
-            incident_date = datetime.now().strftime("%Y년 %m월 %d일")
+            incident_date = now_kst().strftime("%Y년 %m월 %d일")
 
         # 1. API 키 확인 (파라미터 or 환경변수)
         key = api_key or os.environ.get("GEMINI_API_KEY")
@@ -385,6 +399,7 @@ class ClinicalMemoConverter:
         if key and len(key.strip()) > 10:
             try:
                 markdown_res = cls._call_gemini_api(memo_text, incident_date, key.strip())
+                markdown_res = cls._append_original_memo_section(markdown_res, memo_text)
                 return {
                     "source": "gemini_ai",
                     "success": True,
@@ -395,6 +410,7 @@ class ClinicalMemoConverter:
 
         # 2. 로컬 규칙 기반 파서 (Fallback)
         local_markdown = cls._local_rule_based_convert(memo_text, incident_date)
+        local_markdown = cls._append_original_memo_section(local_markdown, memo_text)
         return {
             "source": "local_rule_engine",
             "success": True,

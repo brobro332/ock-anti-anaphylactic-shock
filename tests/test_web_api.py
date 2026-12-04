@@ -76,6 +76,7 @@ class TestFastApiWebServer(unittest.TestCase):
 
         r_js = self.client.get("/static/js/app.js")
         self.assertEqual(r_js.status_code, 200)
+        self.assertEqual(r_js.headers.get("cache-control"), "no-cache")
 
         r_trav = self.client.get("/static/..%2Fserver.py")
         self.assertIn(r_trav.status_code, (403, 404))
@@ -248,10 +249,13 @@ class TestFastApiWebServer(unittest.TestCase):
         )
         self.assertEqual(r_tpl.status_code, 200)
         md = r_tpl.json()["markdown"]
+        # 실제 hist/20261129.md 처럼 하단에 코드블록으로 환자 원문 카톡 메모가 포함된 케이스 검증
+        raw_kakao_memo = "7-8시 - 치킨버거 세트 먹음\n9시 10분 - 몸 화끈거림, 숨 거칠어짐"
+        md_with_raw = f"{md}\n\n```\n{raw_kakao_memo}\n```\n"
 
         r_save = self.client.post(
             "/api/save-episode",
-            json={"markdown": md, "date_key": "20261204"},
+            json={"markdown": md_with_raw, "date_key": "20261204"},
             headers=self.csrf_headers,
         )
         self.assertEqual(r_save.status_code, 200)
@@ -263,6 +267,10 @@ class TestFastApiWebServer(unittest.TestCase):
         ep_report = self.client.get(f"/api/report?episode_id={ep_id}").text
         self.assertIn("환자의 증상은 축소하지 않고", ep_report)
         self.assertIn("환자 기록 원문 (무축소 보존)", ep_report)
+        self.assertIn("~~~~raw", ep_report)
+        self.assertIn(raw_kakao_memo, ep_report)
+        self.assertNotIn("```raw", ep_report)
+        self.assertNotIn("## 2. 아나필락시스 증상 기록", ep_report)
         self.assertIn("치킨버거 세트", ep_report)
         self.assertIn("두드러기/발진", ep_report)
         self.assertIn("숨참/거친 숨", ep_report)

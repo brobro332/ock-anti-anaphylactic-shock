@@ -4,9 +4,16 @@ Strict dataclasses for patient profiles, episodes, symptoms, and condition track
 """
 
 from dataclasses import dataclass, field
-from datetime import date, time, datetime
+from datetime import date, time, datetime, timedelta, timezone
 from typing import List, Optional, Dict, Any
 from enum import Enum
+
+KST = timezone(timedelta(hours=9))
+
+
+def now_kst() -> datetime:
+    """Returns current Korea Standard Time (UTC+9) as a naive datetime regardless of server OS timezone."""
+    return datetime.now(KST).replace(tzinfo=None)
 
 
 class SeverityLevel(Enum):
@@ -149,4 +156,4 @@ class MultiConditionStatus:
     fatigue_level: int = 1  # 1 (Normal) ~ 5 (Severe)
     nsaids_taken: bool = False
     notes: str = ""
-    recorded_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    recorded_at: str = field(default_factory=lambda: now_kst().isoformat())

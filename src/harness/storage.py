@@ -23,7 +23,8 @@ from .models import (
     EmergencyResponse,
     MultiConditionStatus,
     AnaphylaxisStatus,
-    AsthmaStatus
+    AsthmaStatus,
+    now_kst,
 )
 from .parser import HistParser
 from .validator import ClinicalValidator
@@ -612,7 +613,7 @@ class StorageManager:
 
     def create_snapshot(self) -> str:
         """Takes a timestamped snapshot of the current SQLite database."""
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = now_kst().strftime("%Y%m%d_%H%M%S")
         snapshot_filename = f"sentinel_snapshot_{timestamp}.db"
         snapshot_path = os.path.join(self.backup_dir, snapshot_filename)
         if os.path.exists(self.db_path):
@@ -805,7 +806,7 @@ class StorageManager:
     ) -> int:
         resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
         alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
-        now_local_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now_local_str = now_kst().strftime("%Y-%m-%d %H:%M:%S")
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
@@ -949,7 +950,7 @@ class StorageManager:
         correlated_meals = []
         compound_risk_meals = []
         eff_hours_sum = 0.0
-        recent_7d_cutoff = datetime.now() - timedelta(days=7)
+        recent_7d_cutoff = now_kst() - timedelta(days=7)
         recent_7d_total = 0
         recent_7d_allergen = 0
         meal_type_allergen_counts = Counter()
@@ -1040,7 +1041,7 @@ class StorageManager:
         avg_eff_hours = round(eff_hours_sum / len(logs), 1) if logs else 0.0
 
         # 최근 14일 일별 식단·알레르겐 노출 추이 계산
-        today = datetime.now().date()
+        today = now_kst().date()
         weekday_kr = ["월", "화", "수", "목", "금", "토", "일"]
         daily_map: Dict[str, Dict[str, Any]] = {}
         for offset in range(13, -1, -1):
@@ -1302,7 +1303,7 @@ class StorageManager:
         })
 
         return {
-            "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "checked_at": now_kst().strftime("%Y-%m-%d %H:%M:%S"),
             "overall_status": "HEALTHY" if overall_ok else "ATTENTION_REQUIRED",
             "db_size_bytes": db_size_bytes,
             "table_counts": table_counts,
@@ -1362,7 +1363,7 @@ class StorageManager:
 
         return {
             "schema_version": "1.0",
-            "exported_at": datetime.now().isoformat(),
+            "exported_at": now_kst().isoformat(),
             "checksum_sha256": checksum,
             "counts": {
                 "hist_markdowns": len(hist_markdowns),
@@ -1458,7 +1459,7 @@ class StorageManager:
                 (recorded_at, anaphylaxis_status, asthma_status, cold_flu_active, menstruation_active, fatigue_level, nsaids_taken, notes)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    c.get("recorded_at", datetime.now().isoformat()),
+                    c.get("recorded_at", now_kst().isoformat()),
                     c.get("anaphylaxis_status", "NORMAL"),
                     c.get("asthma_status", "NORMAL"),
                     1 if c.get("cold_flu_active") else 0,
@@ -1492,7 +1493,7 @@ class StorageManager:
                     t.get("meal_desc", ""),
                     t.get("zone_recorded", ""),
                     t.get("message", ""),
-                    t.get("recorded_at", datetime.now().isoformat())
+                    t.get("recorded_at", now_kst().isoformat())
                 ))
             conn.commit()
 

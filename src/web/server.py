@@ -36,7 +36,7 @@ from src.harness.gemini_converter import ClinicalMemoConverter, load_env_file
 load_env_file()
 
 from src.harness.auth import SESSION_COOKIE_NAME, AuthManager, can_access_mode
-from src.harness.models import AnaphylaxisStatus, AsthmaStatus, MultiConditionStatus
+from src.harness.models import AnaphylaxisStatus, AsthmaStatus, MultiConditionStatus, now_kst
 from src.harness.parser import HistParser
 from src.harness.reporter import MedicalReporter
 from src.harness.storage import StorageManager
@@ -241,14 +241,18 @@ def create_app(
         ctype, _ = mimetypes.guess_type(full_path)
         if ctype and (ctype.startswith("text/") or ctype == "application/javascript"):
             ctype = f"{ctype}; charset=utf-8"
-        return FileResponse(full_path, media_type=ctype or "application/octet-stream")
+        return FileResponse(
+            full_path,
+            media_type=ctype or "application/octet-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.get("/api/health")
     def health_check():
         return {
             "status": "ok",
             "server": "fastapi",
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_kst().isoformat(),
         }
 
     # ------------------ 2. 인증 핸들러 ------------------
@@ -555,7 +559,7 @@ def create_app(
             markdown_content = req.get("markdown", "")
             date_key = req.get("date_key", "")
             if not date_key or len(date_key) != 8 or not date_key.isdigit():
-                date_key = datetime.now().strftime("%Y%m%d")
+                date_key = now_kst().strftime("%Y%m%d")
 
             target_filename = f"{date_key}.md"
             target_path = os.path.join(resolved_hist_dir, target_filename)
@@ -610,7 +614,7 @@ def create_app(
                 fatigue_level=int(req.get("fatigue_level", 1)),
                 nsaids_taken=bool(req.get("nsaids_taken", False)),
                 notes=str(req.get("notes", "")).strip(),
-                recorded_at=datetime.now().isoformat(),
+                recorded_at=now_kst().isoformat(),
             )
             store.save_condition_status(status)
             return {"status": "success", "recorded_at": status.recorded_at}
@@ -797,7 +801,7 @@ def create_app(
         try:
             bundle = store.export_full_backup_json(resolved_hist_dir)
             content = json.dumps(bundle, ensure_ascii=False, indent=2).encode("utf-8")
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            ts = now_kst().strftime("%Y%m%d_%H%M%S")
             fname = f"sentinel_backup_{ts}.json"
             return Response(
                 content=content,
@@ -815,7 +819,7 @@ def create_app(
         if not file or file == "live":
             if not os.path.isfile(store.db_path):
                 raise HTTPException(status_code=404, detail="File Not Found")
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            ts = now_kst().strftime("%Y%m%d_%H%M%S")
             return FileResponse(
                 store.db_path,
                 media_type="application/octet-stream",

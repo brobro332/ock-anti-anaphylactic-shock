@@ -96,6 +96,8 @@
     const html = [];
     let inTable = false;
     let inCodeBlock = false;
+    let codeFenceChar = '';
+    let codeFenceLen = 0;
     let codeBlockLines = [];
     let tableRows = [];
     let metaRows = [];
@@ -206,29 +208,36 @@
       if (!inCodeBlock) return;
       html.push(`<pre class="med-raw-block">${escapeHtml(codeBlockLines.join('\n'))}</pre>`);
       inCodeBlock = false;
+      codeFenceChar = '';
+      codeFenceLen = 0;
       codeBlockLines = [];
     }
 
-    const todayLabel = new Date().toISOString().slice(0, 10);
+    const todayLabel = (typeof getLocalDateStr === 'function') ? getLocalDateStr() : new Date().toISOString().slice(0, 10);
 
     for (let i = 0; i < lines.length; i++) {
       const rawLine = lines[i];
       const line = rawLine.trim();
 
-      if (line.startsWith('```')) {
-        if (inCodeBlock) {
+      if (inCodeBlock) {
+        const closeRe = new RegExp(`^${codeFenceChar}{${codeFenceLen},}\\s*$`);
+        if (closeRe.test(line)) {
           flushCodeBlock();
         } else {
-          flushTable();
-          flushMetaRows();
-          flushOrderedList();
-          inCodeBlock = true;
-          codeBlockLines = [];
+          codeBlockLines.push(rawLine);
         }
         continue;
       }
-      if (inCodeBlock) {
-        codeBlockLines.push(rawLine);
+
+      const openFenceMatch = line.match(/^(`{3,}|~{3,})/);
+      if (openFenceMatch) {
+        flushTable();
+        flushMetaRows();
+        flushOrderedList();
+        inCodeBlock = true;
+        codeFenceChar = openFenceMatch[1][0];
+        codeFenceLen = openFenceMatch[1].length;
+        codeBlockLines = [];
         continue;
       }
 

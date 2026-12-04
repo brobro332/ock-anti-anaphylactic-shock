@@ -7,6 +7,7 @@ patient configuration (default: 4 hours) and cofactor adjustments.
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from enum import Enum
+from .models import now_kst
 
 
 class SafetyZone(Enum):
@@ -27,7 +28,7 @@ class SafetyTimerCalculator:
         has_cofactors: bool = False
     ) -> Dict[str, Any]:
         if current_time is None:
-            current_time = datetime.now()
+            current_time = now_kst()
 
         # 자정 경계 처리: 만약 meal_end_time이 current_time보다 미래라면 어제 식사로 보정
         if meal_end_time > current_time:

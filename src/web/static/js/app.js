@@ -306,8 +306,16 @@ function bootAppData(user) {
   }
 }
 
+  function getLocalDateStr(d) {
+    const dt = d || new Date();
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
 window.onload = function() {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateStr();
   const memoDateEl = document.getElementById('memoDateInput');
   if (memoDateEl) memoDateEl.value = todayStr;
   checkAuthAndBoot();
