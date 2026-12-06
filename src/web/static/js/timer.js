@@ -1,5 +1,6 @@
 // Post-Meal Safety Timer, Target Completion Time & Inline Meal Editing
 
+  const FIXED_BASE_SAFE_HOURS = 4.0;
   const FOOD_ALLERGEN_SET = new Set(['밀가루', '새우', '갑각류', '계란']);
   const ALCOHOL_TAG_SET = new Set(['알코올', '음주']);
   let activeTimerSnapshot = null;
@@ -93,8 +94,9 @@
     return {
       meal_date: mealDate,
       meal_time: document.getElementById('mealTimeInput')?.value || '',
-      safe_hours: parseFloat(document.getElementById('safeHoursSlider')?.value || '4.0'),
+      safe_hours: FIXED_BASE_SAFE_HOURS,
       allergen_tags: getSelectedAllergens(),
+      cofactor_tags: getSelectedCofactors(),
       meal_type: document.getElementById('mealTypeSelect')?.value || '저녁',
       meal_desc: (document.getElementById('mealDescInput')?.value || '').trim()
     };
@@ -105,9 +107,6 @@
     const dateEl = document.getElementById('mealDateInput');
     if (dateEl) dateEl.value = cfg.meal_date || getOffsetDateStr(0);
     if (cfg.meal_time) document.getElementById('mealTimeInput').value = cfg.meal_time;
-    const sh = cfg.safe_hours || 4.0;
-    document.getElementById('safeHoursSlider').value = sh;
-    document.getElementById('safeHoursVal').innerText = parseFloat(sh).toFixed(1) + '시간';
     if (cfg.meal_type) document.getElementById('mealTypeSelect').value = cfg.meal_type;
     if (cfg.meal_desc !== undefined) document.getElementById('mealDescInput').value = cfg.meal_desc;
 
@@ -117,6 +116,17 @@
     document.getElementById('algEgg').checked = tags.includes('계란');
     const alcEl = document.getElementById('algAlcohol');
     if (alcEl) alcEl.checked = tags.includes('알코올') || tags.includes('음주');
+
+    const cofs = cfg.cofactor_tags || [];
+    const cofColdEl = document.getElementById('cofCold');
+    const cofPeriodEl = document.getElementById('cofPeriod');
+    const cofNsaidsEl = document.getElementById('cofNsaids');
+    const cofFatigueEl = document.getElementById('cofFatigue');
+    if (cofColdEl) cofColdEl.checked = cofs.includes('감기');
+    if (cofPeriodEl) cofPeriodEl.checked = cofs.includes('생리');
+    if (cofNsaidsEl) cofNsaidsEl.checked = cofs.includes('NSAIDs');
+    if (cofFatigueEl) cofFatigueEl.checked = cofs.includes('고피로');
+
     syncMealDateQuickButtons();
   }
 
@@ -126,9 +136,8 @@
     const now = new Date();
     const todayStr = getOffsetDateStr(0);
     const formDt = parseMealDateTime(cfg.meal_date, cfg.meal_time);
-    const cofs = getSelectedCofactors();
-    const { totalBuf } = computeTriggerBuffers(cfg.allergen_tags, cofs);
-    const effHours = cfg.safe_hours + totalBuf;
+    const { totalBuf } = computeTriggerBuffers(cfg.allergen_tags, cfg.cofactor_tags);
+    const effHours = FIXED_BASE_SAFE_HOURS + totalBuf;
     const elapsedHours = (now.getTime() - formDt.getTime()) / 3600000;
 
     // 1. 현재 활성 타이머가 가동 중이고, 입력한 식사가 활성 타이머보다 이전 식사인 경우
@@ -166,22 +175,21 @@
   function initTimerState() {
     const savedDate = localStorage.getItem('sentinel_meal_date');
     const savedMeal = localStorage.getItem('sentinel_meal_time');
-    const savedSafe = localStorage.getItem('sentinel_safe_hours');
     const savedType = localStorage.getItem('sentinel_meal_type');
     const savedDesc = localStorage.getItem('sentinel_meal_desc');
     const savedWheat = localStorage.getItem('sentinel_alg_wheat') === 'true';
     const savedShrimp = localStorage.getItem('sentinel_alg_shrimp') === 'true';
     const savedEgg = localStorage.getItem('sentinel_alg_egg') === 'true';
     const savedAlcohol = localStorage.getItem('sentinel_alg_alcohol') === 'true';
+    const savedCofCold = localStorage.getItem('sentinel_cof_cold') === 'true';
+    const savedCofPeriod = localStorage.getItem('sentinel_cof_period') === 'true';
+    const savedCofNsaids = localStorage.getItem('sentinel_cof_nsaids') === 'true';
+    const savedCofFatigue = localStorage.getItem('sentinel_cof_fatigue') === 'true';
     const savedActive = localStorage.getItem('sentinel_timer_active');
 
     const dateEl = document.getElementById('mealDateInput');
     if (dateEl) dateEl.value = savedDate || getOffsetDateStr(0);
     if (savedMeal) document.getElementById('mealTimeInput').value = savedMeal;
-    if (savedSafe) {
-      document.getElementById('safeHoursSlider').value = savedSafe;
-      document.getElementById('safeHoursVal').innerText = parseFloat(savedSafe).toFixed(1) + '시간';
-    }
     if (savedType) document.getElementById('mealTypeSelect').value = savedType;
     if (savedDesc) document.getElementById('mealDescInput').value = savedDesc;
 
@@ -190,6 +198,16 @@
     document.getElementById('algEgg').checked = savedEgg;
     const alcEl = document.getElementById('algAlcohol');
     if (alcEl) alcEl.checked = savedAlcohol;
+
+    const cofColdEl = document.getElementById('cofCold');
+    const cofPeriodEl = document.getElementById('cofPeriod');
+    const cofNsaidsEl = document.getElementById('cofNsaids');
+    const cofFatigueEl = document.getElementById('cofFatigue');
+    if (cofColdEl) cofColdEl.checked = savedCofCold;
+    if (cofPeriodEl) cofPeriodEl.checked = savedCofPeriod;
+    if (cofNsaidsEl) cofNsaidsEl.checked = savedCofNsaids;
+    if (cofFatigueEl) cofFatigueEl.checked = savedCofFatigue;
+
     syncMealDateQuickButtons();
 
     isTimerActive = (savedActive !== 'false');
@@ -203,6 +221,7 @@
     if (!isTimerActive) renderStoppedTimer();
     else calcTimer();
     updateMealBadge();
+    if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
 
     fetch('/api/timer/active')
       .then(r => r.json())
@@ -211,8 +230,9 @@
           const loadedCfg = {
             meal_date: data.meal_date || getOffsetDateStr(0),
             meal_time: data.meal_time,
-            safe_hours: data.safe_hours || 4.0,
+            safe_hours: FIXED_BASE_SAFE_HOURS,
             allergen_tags: data.allergen_tags || [],
+            cofactor_tags: data.cofactor_tags || [],
             meal_type: data.meal_type || '저녁',
             meal_desc: data.meal_desc || ''
           };
@@ -224,6 +244,7 @@
           refreshPastMealModeUI();
           updateMealBadge();
           calcTimer();
+          if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
         }
       }).catch(() => {});
   }
@@ -231,15 +252,19 @@
   function saveTimerToLocalStorage(cfgOverride) {
     const cfg = cfgOverride || getFormTimerConfig();
     const tags = cfg.allergen_tags || [];
+    const cofs = cfg.cofactor_tags || [];
     localStorage.setItem('sentinel_meal_date', cfg.meal_date || getOffsetDateStr(0));
     localStorage.setItem('sentinel_meal_time', cfg.meal_time || '');
-    localStorage.setItem('sentinel_safe_hours', String(cfg.safe_hours || 4.0));
     localStorage.setItem('sentinel_meal_type', cfg.meal_type || '저녁');
     localStorage.setItem('sentinel_meal_desc', cfg.meal_desc || '');
     localStorage.setItem('sentinel_alg_wheat', tags.includes('밀가루'));
     localStorage.setItem('sentinel_alg_shrimp', tags.includes('새우') || tags.includes('갑각류'));
     localStorage.setItem('sentinel_alg_egg', tags.includes('계란'));
     localStorage.setItem('sentinel_alg_alcohol', tags.includes('알코올') || tags.includes('음주'));
+    localStorage.setItem('sentinel_cof_cold', cofs.includes('감기'));
+    localStorage.setItem('sentinel_cof_period', cofs.includes('생리'));
+    localStorage.setItem('sentinel_cof_nsaids', cofs.includes('NSAIDs'));
+    localStorage.setItem('sentinel_cof_fatigue', cofs.includes('고피로'));
     localStorage.setItem('sentinel_timer_active', isTimerActive ? 'true' : 'false');
   }
 
@@ -257,8 +282,7 @@
     if (document.getElementById('cofCold')?.checked) arr.push('감기');
     if (document.getElementById('cofPeriod')?.checked) arr.push('생리');
     if (document.getElementById('cofNsaids')?.checked) arr.push('NSAIDs');
-    const fatigue = parseInt(document.getElementById('fatigueSlider')?.value, 10) || 1;
-    if (fatigue >= 4) arr.push('고피로');
+    if (document.getElementById('cofFatigue')?.checked) arr.push('고피로');
     return arr;
   }
 
@@ -273,14 +297,17 @@
     const cfg = cfgOverride || (isPastOnlyFormState() && activeTimerSnapshot ? activeTimerSnapshot : getFormTimerConfig());
     row.style.display = 'flex';
     const tags = cfg.allergen_tags || [];
+    const cofs = cfg.cofactor_tags || [];
     const tagSuffix = tags.length ? ` | 주의: ${tags.join(', ')}` : '';
-    badge.innerText = cfg.meal_desc ? `[${cfg.meal_type}] ${cfg.meal_desc}${tagSuffix}` : `[${cfg.meal_type}] 메뉴 미기재${tagSuffix}`;
+    const cofSuffix = cofs.length ? ` | 컨디션: ${cofs.join(', ')}` : '';
+    badge.innerText = cfg.meal_desc ? `[${cfg.meal_type}] ${cfg.meal_desc}${tagSuffix}${cofSuffix}` : `[${cfg.meal_type}] 메뉴 미기재${tagSuffix}${cofSuffix}`;
   }
 
   // Requirement #1: 활성 타이머 식단 인라인 수정
   function openActiveMealEdit() {
     const src = (isPastOnlyFormState() && activeTimerSnapshot) ? activeTimerSnapshot : getFormTimerConfig();
     const tags = src.allergen_tags || [];
+    const cofs = src.cofactor_tags || [];
     document.getElementById('editActiveMealType').value = src.meal_type || '저녁';
     document.getElementById('editActiveMealDesc').value = src.meal_desc || '';
     const edDate = document.getElementById('editActiveMealDate');
@@ -292,6 +319,14 @@
     document.getElementById('editActiveAlgEgg').checked = tags.includes('계란');
     const edAlc = document.getElementById('editActiveAlgAlcohol');
     if (edAlc) edAlc.checked = tags.includes('알코올') || tags.includes('음주');
+    const edCold = document.getElementById('editActiveCofCold');
+    const edPeriod = document.getElementById('editActiveCofPeriod');
+    const edNsaids = document.getElementById('editActiveCofNsaids');
+    const edFatigue = document.getElementById('editActiveCofFatigue');
+    if (edCold) edCold.checked = cofs.includes('감기');
+    if (edPeriod) edPeriod.checked = cofs.includes('생리');
+    if (edNsaids) edNsaids.checked = cofs.includes('NSAIDs');
+    if (edFatigue) edFatigue.checked = cofs.includes('고피로');
     document.getElementById('activeMealEditPanel').style.display = 'block';
     document.getElementById('editActiveMealDesc').focus();
   }
@@ -307,11 +342,18 @@
     if (document.getElementById('editActiveAlgEgg').checked) updatedTags.push('계란');
     if (document.getElementById('editActiveAlgAlcohol')?.checked) updatedTags.push('알코올');
 
+    const updatedCofs = [];
+    if (document.getElementById('editActiveCofCold')?.checked) updatedCofs.push('감기');
+    if (document.getElementById('editActiveCofPeriod')?.checked) updatedCofs.push('생리');
+    if (document.getElementById('editActiveCofNsaids')?.checked) updatedCofs.push('NSAIDs');
+    if (document.getElementById('editActiveCofFatigue')?.checked) updatedCofs.push('고피로');
+
     const updatedCfg = {
       meal_date: document.getElementById('editActiveMealDate')?.value || getOffsetDateStr(0),
       meal_time: document.getElementById('editActiveMealTime')?.value || document.getElementById('mealTimeInput').value,
-      safe_hours: activeTimerSnapshot ? activeTimerSnapshot.safe_hours : parseFloat(document.getElementById('safeHoursSlider').value),
+      safe_hours: FIXED_BASE_SAFE_HOURS,
       allergen_tags: updatedTags,
+      cofactor_tags: updatedCofs,
       meal_type: document.getElementById('editActiveMealType').value,
       meal_desc: document.getElementById('editActiveMealDesc').value.trim()
     };
@@ -334,13 +376,14 @@
     refreshPastMealModeUI();
     updateMealBadge(cfg);
     calcTimer();
+    if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
 
     const payload = {
       meal_date: cfg.meal_date,
       meal_time: cfg.meal_time,
-      safe_hours: cfg.safe_hours,
+      safe_hours: FIXED_BASE_SAFE_HOURS,
       allergen_tags: cfg.allergen_tags,
-      cofactor_tags: getSelectedCofactors(),
+      cofactor_tags: cfg.cofactor_tags,
       meal_type: cfg.meal_type,
       meal_desc: cfg.meal_desc,
       sync_history: true
@@ -425,12 +468,14 @@
     calcTimer();
   }
 
-  function updateSafeHourLabel() {
-    const val = document.getElementById('safeHoursSlider').value;
-    document.getElementById('safeHoursVal').innerText = parseFloat(val).toFixed(1) + '시간';
+  function onCofactorChange() {
     const pastOnly = refreshPastMealModeUI();
-    if (!pastOnly) saveTimerToLocalStorage();
+    if (!pastOnly) {
+      saveTimerToLocalStorage();
+      updateMealBadge();
+    }
     calcTimer();
+    if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
   }
 
   function setNowMeal() {
@@ -581,23 +626,24 @@
     badge.innerText = 'OFF';
   }
 
-  function updateTriggerAlertBanner(tags) {
+  function updateTriggerAlertBanner(tags, cofactors) {
     const alertEl = document.getElementById('allergenAlert');
     if (!alertEl) return;
-    const hasAlg = (tags || []).some(t => FOOD_ALLERGEN_SET.has(t));
-    const hasAlc = (tags || []).some(t => ALCOHOL_TAG_SET.has(t));
-    if (hasAlg && hasAlc) {
-      alertEl.style.display = 'block';
-      alertEl.innerHTML = '<strong>[고위험] 알레르겐 + 알코올(음주) 동시 감지:</strong> 음식 알레르겐(+1시간)과 알코올(+1시간)이 함께 작용해 안전 시간이 <strong>총 +2시간</strong> 연장됩니다.';
-    } else if (hasAlg) {
-      alertEl.style.display = 'block';
-      alertEl.innerHTML = '<strong>[주의] 고위험 알레르겐 감지:</strong> 밀가루·갑각류·계란 섭취 시 안전 시간이 자동으로 <strong>+1시간</strong> 연장됩니다.';
-    } else if (hasAlc) {
-      alertEl.style.display = 'block';
-      alertEl.innerHTML = '<strong>[주의] 알코올(음주) 감지:</strong> 음주는 위장관 투과성을 높여 임계값을 낮추므로 안전 시간이 자동으로 <strong>+1시간</strong> 연장됩니다.';
-    } else {
+    const { algBuf, alcBuf, cofBuf, totalBuf } = computeTriggerBuffers(tags, cofactors);
+    if (totalBuf <= 0) {
       alertEl.style.display = 'none';
+      return;
     }
+    const reasons = [];
+    if (algBuf > 0) reasons.push('고위험 알레르겐(+1.0h)');
+    if (alcBuf > 0) reasons.push('알코올/음주(+1.0h)');
+    if (cofBuf > 0) {
+      const cofNames = (cofactors || []).join(', ');
+      reasons.push(`컨디션 보조인자${cofNames ? `(${cofNames})` : ''}(+0.5h)`);
+    }
+    const isHigh = (algBuf > 0 && alcBuf > 0) || (algBuf > 0 && cofBuf > 0) || (alcBuf > 0 && cofBuf > 0);
+    alertEl.style.display = 'block';
+    alertEl.innerHTML = `<strong>[${isHigh ? '복합 주의' : '안전 시간 연장'}] ${reasons.join(' + ')} 적용:</strong> 기본 4.0시간에 <strong>총 +${totalBuf.toFixed(1)}시간</strong>이 자동 가산되어 <strong>${(FIXED_BASE_SAFE_HOURS + totalBuf).toFixed(1)}시간</strong>이 적용됩니다.`;
   }
 
   function calcTimer() {
@@ -606,18 +652,21 @@
 
     if (!isTimerActive) {
       renderStoppedTimer();
-      updateTriggerAlertBanner(getSelectedAllergens());
+      updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
       return;
     }
 
     const cfg = (pastOnly && activeTimerSnapshot) ? activeTimerSnapshot : getFormTimerConfig();
     if (!cfg || !cfg.meal_time) return;
 
-    const safeHours = parseFloat(cfg.safe_hours || 4.0);
-    const cofs = getSelectedCofactors();
+    const safeHours = FIXED_BASE_SAFE_HOURS;
+    const cofs = cfg.cofactor_tags || [];
     const { algBuf, alcBuf, cofBuf, totalBuf } = computeTriggerBuffers(cfg.allergen_tags, cofs);
 
-    updateTriggerAlertBanner(pastOnly ? getSelectedAllergens() : cfg.allergen_tags);
+    updateTriggerAlertBanner(
+      pastOnly ? getSelectedAllergens() : cfg.allergen_tags,
+      pastOnly ? getSelectedCofactors() : cofs
+    );
 
     const now = new Date();
     const mealTime = parseMealDateTime(cfg.meal_date, cfg.meal_time);
@@ -763,8 +812,8 @@
           </td>
           <td data-label="식사 시각"><input type="time" id="edTime_${tablePrefix}_${l.id}" value="${escapeHtml(l.meal_time || '12:00')}" style="width:110px; padding:4px; font-size:0.78rem;"></td>
           <td data-label="안전 시간">
-            <input type="number" step="0.5" min="2" max="6" id="edHrs_${tablePrefix}_${l.id}" value="${l.safe_hours || 4}" style="width:65px; padding:4px; font-size:0.78rem;" title="기본 안전 시간">
-            <div style="margin-top:3px; display:flex; flex-wrap:wrap; gap:4px;">
+            <div style="font-size:0.74rem; font-weight:700; color:var(--primary); margin-bottom:2px;">기본 4.0h 고정</div>
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">
               <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edCold_${tablePrefix}_${l.id}" ${cofTags.includes('감기')?'checked':''}>감기</label>
               <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edPeriod_${tablePrefix}_${l.id}" ${cofTags.includes('생리')?'checked':''}>생리</label>
               <label style="display:inline-flex; font-size:0.72rem;"><input type="checkbox" id="edNsaids_${tablePrefix}_${l.id}" ${cofTags.includes('NSAIDs')?'checked':''}>NSAIDs</label>
@@ -852,7 +901,7 @@
       meal_type: document.getElementById(`edType_${prefix}_${id}`).value,
       meal_desc: document.getElementById(`edDesc_${prefix}_${id}`).value.trim(),
       meal_time: document.getElementById(`edTime_${prefix}_${id}`).value,
-      safe_hours: parseFloat(document.getElementById(`edHrs_${prefix}_${id}`).value) || 4.0,
+      safe_hours: FIXED_BASE_SAFE_HOURS,
       allergen_tags: tags,
       cofactor_tags: cofTags
     };

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#dc2626">
+  <title>골든타임 응급 가이드 (오프라인) - 아나필락시스 센티넬</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
+      background: #fef2f2;
+      color: #1e293b;
+      padding: 14px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .banner {
+      background: #7f1d1d;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 9px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+    .card {
+      background: #fff;
+      border: 2px solid #dc2626;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 1.15rem; color: #9f1239; margin-bottom: 10px; }
+    .call-box {
+      background: #fff1f2;
+      border: 1.5px solid #dc2626;
+      border-radius: 9px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 800;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.94rem;
+    }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-light { background: #fff; color: #7f1d1d; padding: 6px 12px; font-size: 0.8rem; }
+    .script-box {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-left: 4px solid #d97706;
+      padding: 12px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+    }
+    .step {
+      background: #f8fafc;
+      border: 1px solid #fecaca;
+      border-radius: 9px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .step h2 { font-size: 0.96rem; color: #9f1239; margin-bottom: 4px; }
+    .step p { font-size: 0.86rem; color: #334155; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner">
+      <span><strong>오프라인 응급 모드:</strong> 인터넷 연결 없이 저장된 응급 행동 지침을 표시합니다.</span>
+      <button type="button" class="btn btn-light" onclick="location.reload()">다시 연결</button>
+    </div>
+
+    <div class="card">
+      <h1>골든타임 응급 행동 지침 (쇼크 대처 가이드)</h1>
+
+      <div class="call-box">
+        <div>
+          <strong style="color:#9f1239; font-size:1rem;">119 즉시 구급차 호출</strong>
+          <p style="font-size:0.84rem; color:#4c0519;">증상 발현 시 지체하지 말고 119에 신고하고 아래 멘트를 읽어주세요.</p>
+        </div>
+        <a href="tel:119" class="btn btn-danger">119 즉시 전화 걸기</a>
+      </div>
+
+      <div class="script-box">
+        <strong>[구급대원 전달용 10초 브리핑]</strong><br>
+        "환자는 <strong>운동유발 음식의존성 아나필락시스(FDEIA) 및 천식 확진 환자</strong>입니다.<br>
+        식사 후 운동 중 <strong>급성 호흡곤란, 저혈압, 피부 발진 등 아나필락시스 쇼크</strong>가 발생했습니다.<br>
+        에피네프린 자가주사제 투여 및 즉시 병원 이송이 필요합니다."
+      </div>
+
+      <div class="step">
+        <h2>1. 에피네프린 주사 (EpiPen / 젝스트)</h2>
+        <p><strong>허벅지 바깥쪽(대퇴부 전외측) 90도 직각</strong>으로 딸깍 소리가 날 때까지 강하게 주사합니다. <strong>10초간 유지</strong> 후 빼고 주사 부위를 10초간 문지릅니다. (옷 위로도 가능)</p>
+      </div>
+
+      <div class="step">
+        <h2>2. 쇼크 체위 (눕히고 다리 올리기)</h2>
+        <p><strong>절대로 환자를 일으켜 세우거나 걷게 하지 마세요.</strong> 바닥에 눕히고 <strong>다리를 약 30cm 높여</strong> 심장과 뇌로 혈액을 보냅니다.</p>
+      </div>
+
+      <div class="step">
+        <h2>3. 천식 흡입기 (벤토린) 보조</h2>
+        <p>천식 호흡곤란(쌕쌕거림, 질식감)이 동반되면 천식 흡입기를 보조합니다. (에피네프린 투여가 항상 최우선입니다.)</p>
+      </div>
+
+      <div class="step">
+        <h2>4. 2차 반응 (이상성 반응) 대비</h2>
+        <p>에피네프린 투여 후 증상이 호전되더라도 <strong>4~8시간 이내 2차 쇼크</strong>가 발생할 수 있으므로 반드시 응급실로 이동해 관찰해야 합니다.</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

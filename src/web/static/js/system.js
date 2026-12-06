@@ -75,7 +75,6 @@
         document.getElementById('sysTableCountsGrid').innerHTML = `
           <div class="stat-box"><div class="stat-label">에피소드 (DB / hist)</div><div class="stat-value">${tc.episodes || 0} / ${(data.hist_files || []).length}</div></div>
           <div class="stat-box"><div class="stat-label">식단/타이머 이력</div><div class="stat-value">${tc.timer_history_logs || 0}건</div></div>
-          <div class="stat-box"><div class="stat-label">컨디션 로그</div><div class="stat-value">${tc.condition_status_logs || 0}건</div></div>
           <div class="stat-box"><div class="stat-label">타임라인 이벤트</div><div class="stat-value">${tc.timeline_events || 0}건</div></div>
         `;
 
@@ -169,7 +168,7 @@
             box.innerHTML = `
               <strong>[검증 통과] SHA-256 체크섬 일치 (무결성 확인 완료)</strong><br>
               생성 시각: ${escapeHtml(res.exported_at)} | 스키마 v${escapeHtml(res.schema_version)}<br>
-              포함 데이터: 에피소드 마크다운 ${res.counts.hist_markdowns}건, 컨디션 로그 ${res.counts.condition_status_logs}건, 식단/타이머 이력 ${res.counts.timer_history_logs}건
+              포함 데이터: 에피소드 마크다운 ${res.counts.hist_markdowns}건, 식단/타이머 이력 ${res.counts.timer_history_logs}건
             `;
           } else {
             uploadedBackupPayload = null;
@@ -198,13 +197,12 @@
     .then(r => r.json())
     .then(res => {
       if (res.status === 'restored') {
-        alert(`복원 완료!\n사전 백업: ${res.pre_restore_snapshot}\n에피소드 ${res.rehydrated_episodes}건, 컨디션 ${res.restored_condition_logs}건, 식단 ${res.restored_timer_logs}건 복원됨`);
+        alert(`복원 완료!\n사전 백업: ${res.pre_restore_snapshot}\n에피소드 ${res.rehydrated_episodes}건, 식단/타이머 ${res.restored_timer_logs}건 복원됨`);
         uploadedBackupPayload = null;
         document.getElementById('btnRestoreVerifiedJson').disabled = true;
         runSystemVerify();
         loadBackupsList();
         loadTimerHistory();
-        loadConditionHistory();
       } else {
         alert('복원 실패: ' + JSON.stringify(res));
       }

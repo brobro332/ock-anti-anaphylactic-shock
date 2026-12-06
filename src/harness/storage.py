@@ -21,9 +21,6 @@ from .models import (
     EventType,
     SymptomAssessment,
     EmergencyResponse,
-    MultiConditionStatus,
-    AnaphylaxisStatus,
-    AsthmaStatus,
     now_kst,
 )
 from .parser import HistParser
@@ -33,6 +30,8 @@ from .validator import ClinicalValidator
 from contextlib import contextmanager
 
 class StorageManager:
+    FIXED_BASE_SAFE_HOURS = 4.0
+
     def __init__(self, db_path: str = "data/sentinel.db", backup_dir: str = "backups"):
         self.db_path = db_path
         self.backup_dir = backup_dir
@@ -138,22 +137,7 @@ class StorageManager:
             );
             """)
 
-            # 6. 실시간 다중 질환 상태
-            cur.execute("""
-            CREATE TABLE IF NOT EXISTS condition_status_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                recorded_at TEXT NOT NULL,
-                anaphylaxis_status TEXT NOT NULL,
-                asthma_status TEXT NOT NULL,
-                cold_flu_active INTEGER DEFAULT 0,
-                menstruation_active INTEGER DEFAULT 0,
-                fatigue_level INTEGER DEFAULT 1,
-                nsaids_taken INTEGER DEFAULT 0,
-                notes TEXT
-            );
-            """)
-
-            # 7. 현재 활성 타이머 상태 (새로고침 유지용)
+            # 6. 현재 활성 타이머 상태 (새로고침 유지용)
             cur.execute("""
             CREATE TABLE IF NOT EXISTS active_timer_state (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -170,11 +154,13 @@ class StorageManager:
                 meal_desc TEXT DEFAULT '',
                 is_active INTEGER DEFAULT 1,
                 current_history_id INTEGER,
+                notified_danger_end INTEGER DEFAULT 0,
+                notified_safe_end INTEGER DEFAULT 0,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             """)
 
-            # 8. 식후 타이머 실행 이력 로그 (과거 식사/타이머 히스토리)
+            # 7. 식후 타이머 실행 이력 로그 (과거 식사/타이머 히스토리)
             cur.execute("""
             CREATE TABLE IF NOT EXISTS timer_history_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -195,6 +181,30 @@ class StorageManager:
             );
             """)
 
+            # 8. PWA Web Push VAPID 설정 및 기기 구독 테이블
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS push_vapid_config (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                public_key TEXT NOT NULL,
+                private_key_pem TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT 'mailto:sentinel@datt-prd.xyz',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            """)
+
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS push_subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                endpoint TEXT NOT NULL UNIQUE,
+                p256dh TEXT NOT NULL,
+                auth TEXT NOT NULL,
+                user_agent TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            """)
+
             # 기존 DB 호환용 마이그레이션 (컬럼이 없을 경우 추가)
             for tbl in ["active_timer_state", "timer_history_logs"]:
                 for col in [
@@ -211,10 +221,15 @@ class StorageManager:
                         cur.execute(f"ALTER TABLE {tbl} ADD COLUMN {col[0]} {col[1]};")
                     except sqlite3.OperationalError:
                         pass # 이미 컬럼이 존재함
-            try:
-                cur.execute("ALTER TABLE active_timer_state ADD COLUMN current_history_id INTEGER;")
-            except sqlite3.OperationalError:
-                pass
+            for col in [
+                ("current_history_id", "INTEGER"),
+                ("notified_danger_end", "INTEGER DEFAULT 0"),
+                ("notified_safe_end", "INTEGER DEFAULT 0"),
+            ]:
+                try:
+                    cur.execute(f"ALTER TABLE active_timer_state ADD COLUMN {col[0]} {col[1]};")
+                except sqlite3.OperationalError:
+                    pass
 
             # 기존 행 중 effective_safe_hours 또는 alcohol_buffer_hours가 비어 있는 레코드 자동 보정 (기존 데이터 무손실 유지)
             for tbl in ["active_timer_state", "timer_history_logs"]:
@@ -254,13 +269,14 @@ class StorageManager:
                     inferred_date = self._resolve_meal_date(pad["meal_time"], None, reference_dt=ref_dt)
                 cur.execute("UPDATE active_timer_state SET meal_date = ? WHERE id = ?", (inferred_date, pad["id"]))
 
-            # 1회성 마이그레이션 (user_version < 1): 기존 식단/활성 타이머에 일일 컨디션 트래커 보조인자 가산 보정
+            # 1회성 마이그레이션 (user_version < 1): 구 DB에 condition_status_logs가 남아 있으면 보조인자만 타이머 이력에 이관
             cur.execute("PRAGMA user_version;")
             user_ver_row = cur.fetchone()
             user_ver = user_ver_row[0] if user_ver_row else 0
             if user_ver < 1:
-                cur.execute("SELECT * FROM condition_status_logs ORDER BY id ASC")
-                cond_rows = cur.fetchall()
+                cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='condition_status_logs'")
+                has_cond_table = cur.fetchone() is not None
+                cond_rows = cur.execute("SELECT * FROM condition_status_logs ORDER BY id ASC").fetchall() if has_cond_table else []
                 if cond_rows:
                     parsed_conds = []
                     for cr in cond_rows:
@@ -353,6 +369,48 @@ class StorageManager:
                     if rr["meal_date"] == prev_day_str and (rec_dt + timedelta(minutes=10) < same_day_dt <= rec_dt + timedelta(hours=6)):
                         cur.execute("UPDATE timer_history_logs SET meal_date = ? WHERE id = ?", (same_day_str, rr["id"]))
                 cur.execute("PRAGMA user_version = 3;")
+
+            # 1회성 정리 (user_version < 4): 일일 컨디션 트래커 폐지에 따른 불필요 테이블 제거 및 활성 타이머 기본 4.0h 고정 보정
+            if user_ver < 4:
+                cur.execute("DROP TABLE IF EXISTS condition_status_logs;")
+                try:
+                    cur.execute("DELETE FROM sqlite_sequence WHERE name = 'condition_status_logs';")
+                except sqlite3.OperationalError:
+                    pass
+                cur.execute("SELECT id, safe_hours, allergen_tags, cofactor_tags FROM active_timer_state WHERE id = 1")
+                act_row = cur.fetchone()
+                if act_row and float(act_row["safe_hours"] or self.FIXED_BASE_SAFE_HOURS) != self.FIXED_BASE_SAFE_HOURS:
+                    a_algs = json.loads(act_row["allergen_tags"]) if act_row["allergen_tags"] else []
+                    a_cofs = json.loads(act_row["cofactor_tags"]) if act_row["cofactor_tags"] else []
+                    alg_buf, alc_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                        self.FIXED_BASE_SAFE_HOURS, a_algs, a_cofs
+                    )
+                    cur.execute(
+                        """UPDATE active_timer_state
+                           SET safe_hours = ?, allergen_buffer_hours = ?, alcohol_buffer_hours = ?,
+                               cofactor_buffer_hours = ?, effective_safe_hours = ?
+                           WHERE id = 1""",
+                        (self.FIXED_BASE_SAFE_HOURS, alg_buf, alc_buf, cof_buf, eff_hrs),
+                    )
+                cur.execute("PRAGMA user_version = 4;")
+
+            # v5: PWA 푸시 알림 중복 발송 방지 플래그 보정 (이미 경과된 활성 타이머는 중복 알림 미발송 처리)
+            if user_ver < 5:
+                cur.execute(
+                    "SELECT meal_date, meal_time, effective_safe_hours, is_active FROM active_timer_state WHERE id = 1"
+                )
+                act5 = cur.fetchone()
+                if act5 and act5["is_active"]:
+                    n_danger, n_safe = self._compute_initial_notification_flags(
+                        act5["meal_date"],
+                        act5["meal_time"],
+                        float(act5["effective_safe_hours"] or self.FIXED_BASE_SAFE_HOURS),
+                    )
+                    cur.execute(
+                        "UPDATE active_timer_state SET notified_danger_end = ?, notified_safe_end = ? WHERE id = 1",
+                        (n_danger, n_safe),
+                    )
+                cur.execute("PRAGMA user_version = 5;")
 
             conn.commit()
 
@@ -565,99 +623,6 @@ class StorageManager:
             rows = cur.fetchall()
             return [self.get_episode(r["id"]) for r in rows if r["id"]]
 
-    def save_condition_status(self, status: MultiConditionStatus):
-        new_cofs = self._extract_cofactor_tags_from_condition(
-            status.cold_flu_active,
-            status.menstruation_active,
-            status.nsaids_taken,
-            status.fatigue_level
-        )
-        with self._get_connection() as conn:
-            cur = conn.cursor()
-            cur.execute("""
-            INSERT INTO condition_status_logs
-            (recorded_at, anaphylaxis_status, asthma_status, cold_flu_active, menstruation_active, fatigue_level, nsaids_taken, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                status.recorded_at,
-                status.anaphylaxis_status.name,
-                status.asthma_status.name,
-                1 if status.cold_flu_active else 0,
-                1 if status.menstruation_active else 0,
-                status.fatigue_level,
-                1 if status.nsaids_taken else 0,
-                status.notes
-            ))
-
-            # 현재 활성 타이머가 가동 중이라면 일일 컨디션 보조인자 변경 사항을 활성 타이머 및 연결된 이력에 즉시 동기화
-            cur.execute("SELECT safe_hours, allergen_tags, current_history_id, is_active FROM active_timer_state WHERE id = 1")
-            act = cur.fetchone()
-            if act and act["is_active"]:
-                a_algs = json.loads(act["allergen_tags"]) if act["allergen_tags"] else []
-                alg_buf, alc_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
-                    float(act["safe_hours"] or 4.0), a_algs, new_cofs
-                )
-                cofs_json = json.dumps(new_cofs, ensure_ascii=False)
-                cur.execute("""
-                UPDATE active_timer_state
-                SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = 1
-                """, (alg_buf, alc_buf, cof_buf, cofs_json, eff_hrs))
-                if act["current_history_id"]:
-                    cur.execute("""
-                    UPDATE timer_history_logs
-                    SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
-                    WHERE id = ?
-                    """, (alg_buf, alc_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"]))
-
-            conn.commit()
-
-    def get_latest_condition_status(self) -> MultiConditionStatus:
-        with self._get_connection() as conn:
-            cur = conn.cursor()
-            cur.execute("SELECT * FROM condition_status_logs ORDER BY id DESC LIMIT 1")
-            row = cur.fetchone()
-            if not row:
-                return MultiConditionStatus()
-            return MultiConditionStatus(
-                recorded_at=row["recorded_at"],
-                anaphylaxis_status=AnaphylaxisStatus[row["anaphylaxis_status"]],
-                asthma_status=AsthmaStatus[row["asthma_status"]],
-                cold_flu_active=bool(row["cold_flu_active"]),
-                menstruation_active=bool(row["menstruation_active"]),
-                fatigue_level=row["fatigue_level"],
-                nsaids_taken=bool(row["nsaids_taken"]),
-                notes=row["notes"] or ""
-            )
-
-    def get_condition_status_history(self, limit: int = 50) -> List[Dict[str, Any]]:
-        with self._get_connection() as conn:
-            cur = conn.cursor()
-            cur.execute("SELECT * FROM condition_status_logs ORDER BY id DESC LIMIT ?", (limit,))
-            rows = cur.fetchall()
-            results = []
-            for r in rows:
-                results.append({
-                    "id": r["id"],
-                    "recorded_at": r["recorded_at"],
-                    "anaphylaxis_status": r["anaphylaxis_status"],
-                    "asthma_status": r["asthma_status"],
-                    "cold_flu_active": bool(r["cold_flu_active"]),
-                    "menstruation_active": bool(r["menstruation_active"]),
-                    "fatigue_level": r["fatigue_level"],
-                    "nsaids_taken": bool(r["nsaids_taken"]),
-                    "notes": r["notes"] or ""
-                })
-            return results
-
-    def delete_condition_status(self, log_id: int) -> bool:
-        with self._get_connection() as conn:
-            cur = conn.cursor()
-            cur.execute("DELETE FROM condition_status_logs WHERE id = ?", (log_id,))
-            conn.commit()
-            return cur.rowcount > 0
-
     def create_snapshot(self) -> str:
         """Takes a timestamped snapshot of the current SQLite database."""
         timestamp = now_kst().strftime("%Y%m%d_%H%M%S")
@@ -810,21 +775,34 @@ class StorageManager:
         eff = round(float(safe_hours) + alg_buf + alc_buf + cof_buf, 2)
         return alg_buf, alc_buf, cof_buf, eff
 
-    def _get_latest_cofactor_tags(self) -> List[str]:
-        """Reads active cofactor tags from the latest daily condition tracker status."""
-        latest = self.get_latest_condition_status()
-        return self._extract_cofactor_tags_from_condition(
-            latest.cold_flu_active,
-            latest.menstruation_active,
-            latest.nsaids_taken,
-            latest.fatigue_level
-        )
+    @classmethod
+    def _compute_initial_notification_flags(
+        cls,
+        meal_date: Optional[str],
+        meal_time: Optional[str],
+        effective_safe_hours: float,
+        reference_dt: Optional[datetime] = None,
+    ):
+        """Returns (notified_danger_end, notified_safe_end) so already-passed milestones do not fire stale pushes."""
+        ref = reference_dt or now_kst()
+        resolved_date = cls._resolve_meal_date(meal_time, meal_date, reference_dt=ref)
+        hm = cls._parse_hhmm(meal_time)
+        if hm is None:
+            return 0, 0
+        try:
+            meal_dt = datetime.strptime(resolved_date, "%Y-%m-%d").replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+        except ValueError:
+            return 0, 0
+        elapsed_hours = (ref - meal_dt).total_seconds() / 3600.0
+        n_danger = 1 if elapsed_hours >= 2.0 else 0
+        n_safe = 1 if elapsed_hours >= float(effective_safe_hours) else 0
+        return n_danger, n_safe
 
     def save_active_timer(
         self,
         meal_time: str,
-        safe_hours: float,
-        allergen_tags: List[str],
+        safe_hours: float = 4.0,
+        allergen_tags: Optional[List[str]] = None,
         meal_type: str = "식사",
         meal_desc: str = "",
         is_active: bool = True,
@@ -832,9 +810,15 @@ class StorageManager:
         cofactor_tags: Optional[List[str]] = None,
         meal_date: Optional[str] = None,
     ):
-        resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
-        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
-        resolved_date = self._resolve_meal_date(meal_time, meal_date, reference_dt=now_kst())
+        fixed_safe_hours = self.FIXED_BASE_SAFE_HOURS
+        resolved_algs = list(allergen_tags) if allergen_tags is not None else []
+        resolved_cofs = list(cofactor_tags) if cofactor_tags is not None else []
+        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(fixed_safe_hours, resolved_algs, resolved_cofs)
+        now_dt = now_kst()
+        resolved_date = self._resolve_meal_date(meal_time, meal_date, reference_dt=now_dt)
+        n_danger, n_safe = self._compute_initial_notification_flags(
+            resolved_date, meal_time, eff_hours, reference_dt=now_dt
+        )
         with self._get_connection() as conn:
             cur = conn.cursor()
             if current_history_id is None:
@@ -845,22 +829,25 @@ class StorageManager:
             cur.execute("""
             INSERT OR REPLACE INTO active_timer_state
             (id, meal_date, meal_time, safe_hours, allergen_buffer_hours, alcohol_buffer_hours, cofactor_buffer_hours,
-             cofactor_tags, effective_safe_hours, allergen_tags, meal_type, meal_desc, is_active, current_history_id, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+             cofactor_tags, effective_safe_hours, allergen_tags, meal_type, meal_desc, is_active, current_history_id,
+             notified_danger_end, notified_safe_end, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """, (
                 resolved_date,
                 meal_time,
-                float(safe_hours),
+                fixed_safe_hours,
                 alg_buf,
                 alc_buf,
                 cof_buf,
                 json.dumps(resolved_cofs, ensure_ascii=False),
                 eff_hours,
-                json.dumps(allergen_tags, ensure_ascii=False),
+                json.dumps(resolved_algs, ensure_ascii=False),
                 meal_type,
                 meal_desc,
                 1 if is_active else 0,
-                current_history_id
+                current_history_id,
+                n_danger,
+                n_safe,
             ))
             conn.commit()
 
@@ -890,20 +877,44 @@ class StorageManager:
                 "meal_desc": row["meal_desc"] if "meal_desc" in row.keys() else "",
                 "is_active": bool(row["is_active"]),
                 "current_history_id": row["current_history_id"] if "current_history_id" in row.keys() else None,
+                "notified_danger_end": bool(row["notified_danger_end"]) if "notified_danger_end" in row.keys() else False,
+                "notified_safe_end": bool(row["notified_safe_end"]) if "notified_safe_end" in row.keys() else False,
                 "updated_at": row["updated_at"]
             }
+
+    def mark_active_timer_notified(
+        self,
+        danger_end: Optional[bool] = None,
+        safe_end: Optional[bool] = None,
+    ):
+        sets = []
+        params = []
+        if danger_end is not None:
+            sets.append("notified_danger_end = ?")
+            params.append(1 if danger_end else 0)
+        if safe_end is not None:
+            sets.append("notified_safe_end = ?")
+            params.append(1 if safe_end else 0)
+        if not sets:
+            return
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute(f"UPDATE active_timer_state SET {', '.join(sets)} WHERE id = 1", params)
+            conn.commit()
 
     def clear_active_timer(self):
         with self._get_connection() as conn:
             cur = conn.cursor()
-            cur.execute("UPDATE active_timer_state SET is_active = 0, current_history_id = NULL WHERE id = 1")
+            cur.execute(
+                "UPDATE active_timer_state SET is_active = 0, current_history_id = NULL, notified_danger_end = 0, notified_safe_end = 0 WHERE id = 1"
+            )
             conn.commit()
 
     def log_timer_history(
         self,
         meal_time: str,
-        safe_hours: float,
-        allergen_tags: List[str],
+        safe_hours: float = 4.0,
+        allergen_tags: Optional[List[str]] = None,
         meal_type: str = "식사",
         meal_desc: str = "",
         zone_recorded: str = "",
@@ -912,8 +923,10 @@ class StorageManager:
         meal_date: Optional[str] = None,
         link_active_timer: bool = True,
     ) -> int:
-        resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
-        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
+        fixed_safe_hours = self.FIXED_BASE_SAFE_HOURS
+        resolved_algs = list(allergen_tags) if allergen_tags is not None else []
+        resolved_cofs = list(cofactor_tags) if cofactor_tags is not None else []
+        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(fixed_safe_hours, resolved_algs, resolved_cofs)
         now_dt = now_kst()
         now_local_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
         resolved_date = self._resolve_meal_date(meal_time, meal_date, reference_dt=now_dt)
@@ -927,13 +940,13 @@ class StorageManager:
             """, (
                 resolved_date,
                 meal_time,
-                float(safe_hours),
+                fixed_safe_hours,
                 alg_buf,
                 alc_buf,
                 cof_buf,
                 json.dumps(resolved_cofs, ensure_ascii=False),
                 eff_hours,
-                json.dumps(allergen_tags, ensure_ascii=False),
+                json.dumps(resolved_algs, ensure_ascii=False),
                 meal_type,
                 meal_desc,
                 zone_recorded,
@@ -975,7 +988,7 @@ class StorageManager:
                 meal_date if meal_date is not None else existing_date,
                 reference_dt=self._parse_timestamp(row["recorded_at"]) or now_kst(),
             )
-            new_hours = float(safe_hours) if safe_hours is not None else float(row["safe_hours"] or 4.0)
+            new_hours = self.FIXED_BASE_SAFE_HOURS
 
             existing_algs = json.loads(row["allergen_tags"]) if row["allergen_tags"] else []
             new_algs_list = list(allergen_tags) if allergen_tags is not None else existing_algs
@@ -995,14 +1008,16 @@ class StorageManager:
             WHERE id = ?
             """, (new_date, new_type, new_desc, new_time, new_hours, alg_buf, alc_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
 
-            # 현재 활성 타이머가 이 이력과 연결되어 있다면 활성 타이머 상태도 함께 동기화
+            # 현재 활성 타이머가 이 이력과 연결되어 있다면 활성 타이머 상태 및 알림 플래그도 함께 동기화
+            n_danger, n_safe = self._compute_initial_notification_flags(new_date, new_time, eff_hours)
             cur.execute("""
             UPDATE active_timer_state
             SET meal_date = ?, meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
                 allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?,
-                cofactor_tags = ?, effective_safe_hours = ?, allergen_tags = ?, updated_at = CURRENT_TIMESTAMP
+                cofactor_tags = ?, effective_safe_hours = ?, allergen_tags = ?,
+                notified_danger_end = ?, notified_safe_end = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = 1 AND current_history_id = ?
-            """, (new_date, new_type, new_desc, new_time, new_hours, alg_buf, alc_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
+            """, (new_date, new_type, new_desc, new_time, new_hours, alg_buf, alc_buf, cof_buf, new_cofs_json, eff_hours, new_tags, n_danger, n_safe, history_id))
 
             conn.commit()
             return True
@@ -1054,6 +1069,115 @@ class StorageManager:
             conn.commit()
             return deleted
 
+    # ------------------ PWA Web Push 설정 및 구독 관리 ------------------
+    def get_push_vapid_config(self) -> Optional[Dict[str, str]]:
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT public_key, private_key_pem, subject FROM push_vapid_config WHERE id = 1")
+            row = cur.fetchone()
+            if not row:
+                return None
+            return {
+                "public_key": row["public_key"],
+                "private_key_pem": row["private_key_pem"],
+                "subject": row["subject"],
+            }
+
+    def save_push_vapid_config(self, public_key: str, private_key_pem: str, subject: str):
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+            INSERT OR REPLACE INTO push_vapid_config (id, public_key, private_key_pem, subject)
+            VALUES (1, ?, ?, ?)
+            """, (public_key, private_key_pem, subject))
+            conn.commit()
+
+    def upsert_push_subscription(
+        self,
+        user_id: int,
+        endpoint: str,
+        p256dh: str,
+        auth: str,
+        user_agent: str = "",
+    ) -> int:
+        now_str = now_kst().strftime("%Y-%m-%d %H:%M:%S")
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+            INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(endpoint) DO UPDATE SET
+                user_id = excluded.user_id,
+                p256dh = excluded.p256dh,
+                auth = excluded.auth,
+                user_agent = excluded.user_agent,
+                updated_at = excluded.updated_at
+            """, (int(user_id), endpoint.strip(), p256dh.strip(), auth.strip(), (user_agent or "")[:255], now_str, now_str))
+            cur.execute("SELECT id FROM push_subscriptions WHERE endpoint = ?", (endpoint.strip(),))
+            row = cur.fetchone()
+            conn.commit()
+            return int(row["id"]) if row else 0
+
+    def delete_push_subscription(self, endpoint: str, user_id: Optional[int] = None) -> bool:
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            if user_id is not None:
+                cur.execute(
+                    "DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?",
+                    (endpoint.strip(), int(user_id)),
+                )
+            else:
+                cur.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (endpoint.strip(),))
+            conn.commit()
+            return cur.rowcount > 0
+
+    def list_push_subscriptions(
+        self,
+        user_id: Optional[int] = None,
+        allowed_roles: tuple = ("patient", "admin"),
+    ) -> List[Dict[str, Any]]:
+        """Lists active push subscriptions restricted to APPROVED users in allowed_roles (patient + admin)."""
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            has_users = (
+                cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+                is not None
+            )
+            params: List[Any] = []
+            if has_users and allowed_roles:
+                role_placeholders = ",".join("?" for _ in allowed_roles)
+                sql = f"""
+                SELECT ps.id, ps.user_id, ps.endpoint, ps.p256dh, ps.auth, ps.user_agent, ps.updated_at,
+                       u.username, u.role
+                FROM push_subscriptions ps
+                INNER JOIN users u ON u.id = ps.user_id
+                WHERE u.status = 'APPROVED' AND u.role IN ({role_placeholders})
+                """
+                params.extend(allowed_roles)
+                if user_id is not None:
+                    sql += " AND ps.user_id = ?"
+                    params.append(int(user_id))
+                sql += " ORDER BY ps.id DESC"
+            else:
+                sql = "SELECT id, user_id, endpoint, p256dh, auth, user_agent, updated_at FROM push_subscriptions"
+                if user_id is not None:
+                    sql += " WHERE user_id = ?"
+                    params.append(int(user_id))
+                sql += " ORDER BY id DESC"
+
+            rows = cur.execute(sql, params).fetchall()
+            return [
+                {
+                    "id": r["id"],
+                    "user_id": r["user_id"],
+                    "endpoint": r["endpoint"],
+                    "keys": {"p256dh": r["p256dh"], "auth": r["auth"]},
+                    "user_agent": r["user_agent"] or "",
+                    "updated_at": r["updated_at"],
+                }
+                for r in rows
+            ]
+
     # ------------------ 식단 데이터 분석 ------------------
     def get_meal_analytics(self, episodes: Optional[List[Episode]] = None) -> Dict[str, Any]:
         """Analyzes logged meal/timer data and cross-references with episodes."""
@@ -1063,6 +1187,8 @@ class StorageManager:
 
         meal_type_counts = Counter()
         allergen_counts = Counter()
+        cofactor_counts = Counter()
+        cofactor_exposed_count = 0
         menu_counts = Counter()
         menu_allergens: Dict[str, List[str]] = {}
         allergen_free_count = 0
@@ -1108,6 +1234,11 @@ class StorageManager:
                     allergen_counts[t] += 1
             else:
                 allergen_free_count += 1
+
+            if has_cof:
+                cofactor_exposed_count += 1
+                for ct in cof_tags:
+                    cofactor_counts[ct] += 1
 
             rec_dt = self._parse_timestamp(l.get("recorded_at"))
             meal_date_str = str(l.get("meal_date") or "").strip()[:10]
@@ -1313,8 +1444,10 @@ class StorageManager:
             "total_meals": len(logs),
             "allergen_free_count": allergen_free_count,
             "allergen_exposed_count": len(logs) - allergen_free_count,
+            "cofactor_exposed_count": cofactor_exposed_count,
             "meal_type_counts": dict(meal_type_counts),
             "allergen_counts": dict(allergen_counts),
+            "cofactor_counts": dict(cofactor_counts),
             "frequent_meals": frequent_meals,
             "correlated_meals": correlated_meals[:10],
             "daily_trend_14d": daily_trend_14d,
@@ -1353,7 +1486,7 @@ class StorageManager:
                 for tbl in [
                     "patient_profile", "episodes", "timeline_events",
                     "symptom_assessments", "emergency_responses",
-                    "condition_status_logs", "timer_history_logs", "active_timer_state"
+                    "timer_history_logs", "active_timer_state"
                 ]:
                     cur.execute(f"SELECT COUNT(*) FROM {tbl}")
                     table_counts[tbl] = cur.fetchone()[0]
@@ -1506,7 +1639,6 @@ class StorageManager:
                 "notes": profile.notes
             },
             "hist_markdowns": hist_markdowns,
-            "condition_status_logs": self.get_condition_status_history(limit=10000),
             "timer_history_logs": self.get_timer_history(limit=10000),
             "active_timer": self.get_active_timer()
         }
@@ -1515,12 +1647,11 @@ class StorageManager:
         checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
         return {
-            "schema_version": "1.0",
+            "schema_version": "1.1",
             "exported_at": now_kst().isoformat(),
             "checksum_sha256": checksum,
             "counts": {
                 "hist_markdowns": len(hist_markdowns),
-                "condition_status_logs": len(data_payload["condition_status_logs"]),
                 "timer_history_logs": len(data_payload["timer_history_logs"])
             },
             "data": data_payload
@@ -1556,7 +1687,6 @@ class StorageManager:
             "exported_at": payload.get("exported_at", "unknown"),
             "counts": {
                 "hist_markdowns": len(data.get("hist_markdowns", {})),
-                "condition_status_logs": len(data.get("condition_status_logs", [])),
                 "timer_history_logs": len(data.get("timer_history_logs", []))
             },
             "errors": errors
@@ -1601,31 +1731,13 @@ class StorageManager:
                 notes=p.get("notes", "")
             ))
 
-        # 3. 컨디션 이력 & 타이머 이력 복원
+        # 3. 타이머/식단 이력 복원
         with self._get_connection() as conn:
             cur = conn.cursor()
-            cond_logs = data.get("condition_status_logs", [])
-            cur.execute("DELETE FROM condition_status_logs")
-            for c in reversed(cond_logs):
-                cur.execute("""
-                INSERT INTO condition_status_logs
-                (recorded_at, anaphylaxis_status, asthma_status, cold_flu_active, menstruation_active, fatigue_level, nsaids_taken, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    c.get("recorded_at", now_kst().isoformat()),
-                    c.get("anaphylaxis_status", "NORMAL"),
-                    c.get("asthma_status", "NORMAL"),
-                    1 if c.get("cold_flu_active") else 0,
-                    1 if c.get("menstruation_active") else 0,
-                    int(c.get("fatigue_level", 1)),
-                    1 if c.get("nsaids_taken") else 0,
-                    c.get("notes", "")
-                ))
-
             timer_logs = data.get("timer_history_logs", [])
             cur.execute("DELETE FROM timer_history_logs")
             for t in reversed(timer_logs):
-                t_safe = float(t.get("safe_hours", 4.0))
+                t_safe = self.FIXED_BASE_SAFE_HOURS
                 t_algs = t.get("allergen_tags", [])
                 t_cofs = t.get("cofactor_tags", [])
                 calc_alg_buf, calc_alc_buf, calc_cof_buf, calc_eff = self._compute_timer_buffers(t_safe, t_algs, t_cofs)
@@ -1648,7 +1760,7 @@ class StorageManager:
                     float(t["alcohol_buffer_hours"]) if t.get("alcohol_buffer_hours") is not None else calc_alc_buf,
                     float(t["cofactor_buffer_hours"]) if t.get("cofactor_buffer_hours") is not None else calc_cof_buf,
                     json.dumps(t_cofs, ensure_ascii=False),
-                    float(t["effective_safe_hours"]) if t.get("effective_safe_hours") is not None else calc_eff,
+                    calc_eff,
                     json.dumps(t_algs, ensure_ascii=False),
                     t.get("meal_type", "식사"),
                     t.get("meal_desc", ""),
@@ -1663,7 +1775,6 @@ class StorageManager:
             "pre_restore_snapshot": os.path.basename(pre_snapshot),
             "restored_markdown_files": restored_md,
             "rehydrated_episodes": rehydrated_eps,
-            "restored_condition_logs": len(data.get("condition_status_logs", [])),
             "restored_timer_logs": len(data.get("timer_history_logs", []))
         }
 

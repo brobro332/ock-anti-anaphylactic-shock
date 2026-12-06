@@ -1,6 +1,6 @@
 """
 Clinical Data Models for Anaphylaxis Sentinel
-Strict dataclasses for patient profiles, episodes, symptoms, and condition tracking.
+Strict dataclasses for patient profiles, episodes, and symptom assessments.
 """
 
 from dataclasses import dataclass, field
@@ -20,21 +20,6 @@ class SeverityLevel(Enum):
     LOW = "LOW"
     MODERATE = "MODERATE"
     HIGH = "HIGH"
-    CRITICAL = "CRITICAL"
-
-
-class AnaphylaxisStatus(Enum):
-    NORMAL = "NORMAL"
-    WARNING = "WARNING"
-    ACUTE = "ACUTE"
-    BIPHASIC_MONITOR = "BIPHASIC_MONITOR"
-
-
-class AsthmaStatus(Enum):
-    NORMAL = "NORMAL"
-    COUGH = "COUGH"
-    WHEEZING = "WHEEZING"
-    INHALER_USED = "INHALER_USED"
     CRITICAL = "CRITICAL"
 
 
@@ -146,14 +131,3 @@ class Episode:
     special_notes: str = ""
     raw_markdown_path: Optional[str] = None
 
-
-@dataclass
-class MultiConditionStatus:
-    anaphylaxis_status: AnaphylaxisStatus = AnaphylaxisStatus.NORMAL
-    asthma_status: AsthmaStatus = AsthmaStatus.NORMAL
-    cold_flu_active: bool = False
-    menstruation_active: bool = False
-    fatigue_level: int = 1  # 1 (Normal) ~ 5 (Severe)
-    nsaids_taken: bool = False
-    notes: str = ""
-    recorded_at: str = field(default_factory=lambda: now_kst().isoformat())

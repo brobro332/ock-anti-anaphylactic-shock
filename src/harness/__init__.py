@@ -8,9 +8,6 @@ from .models import (
     TimelineEvent,
     SymptomAssessment,
     EmergencyResponse,
-    MultiConditionStatus,
-    AnaphylaxisStatus,
-    AsthmaStatus
 )
 from .parser import HistParser
 from .validator import ClinicalValidator, ValidationResult
@@ -25,9 +22,6 @@ __all__ = [
     "TimelineEvent",
     "SymptomAssessment",
     "EmergencyResponse",
-    "MultiConditionStatus",
-    "AnaphylaxisStatus",
-    "AsthmaStatus",
     "HistParser",
     "ClinicalValidator",
     "ValidationResult",

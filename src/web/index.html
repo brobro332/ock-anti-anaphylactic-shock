@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="센티넬">
   <title>아나필락시스 센티넬 (Anaphylaxis Sentinel)</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/css/main.css">
   <link rel="stylesheet" href="/static/css/auth.css">
 </head>
@@ -168,12 +175,12 @@
       <div id="roleAvatar" class="role-avatar">PT</div>
       <div>
         <div id="roleTitle" class="role-title">환자 모드 (당사자)</div>
-        <div id="roleDesc" class="role-desc">식후 타이머, 식단 분석, 컨디션 체크</div>
+        <div id="roleDesc" class="role-desc">식후 타이머, 식단 분석, 응급 가이드</div>
       </div>
     </div>
 
     <nav class="sidebar-nav">
-      <!-- 1. 환자 전용 메뉴 (5개) -->
+      <!-- 1. 환자 전용 메뉴 (4개) -->
       <button class="nav-item active" data-role="patient" data-tab="timer" onclick="switchTab('timer')">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
         <span class="nav-label">식후 안전 타이머</span>
@@ -184,12 +191,6 @@
         <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
         <span class="nav-label">식단 기록 및 분석</span>
         <span id="navMealsBadge" class="nav-badge">0</span>
-      </button>
-
-      <button class="nav-item" data-role="patient" data-tab="condition" onclick="switchTab('condition')">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        <span class="nav-label">일일 컨디션 트래커</span>
-        <span id="navConditionBadge" class="nav-badge">안정</span>
       </button>
 
       <button class="nav-item" data-role="patient" data-tab="emergency" onclick="switchTab('emergency')">
@@ -241,7 +242,7 @@
   <main class="app-main">
     <!-- Role Welcome Banners -->
     <div id="patientWelcomeBanner" class="mode-welcome-banner patient-banner">
-      <strong>환자 당사자 모드:</strong> 식사 후 운동(춤) 전 안전 타이머와 목표 완료 시각을 확인하고, 식단과 컨디션을 기록합니다.
+      <strong>환자 당사자 모드:</strong> 식사 후 운동(춤) 전 안전 타이머(기본 4시간 고정)와 목표 완료 시각을 확인하고, 식단과 주의 요인을 기록합니다.
     </div>
     <div id="caregiverWelcomeBanner" class="mode-welcome-banner caregiver-banner" style="display: none;">
       <strong>보호자 전담 케어 모드:</strong> 외래 진료용 추이 종합 보고서(1장 요약)와 일자별 발생 기록을 관리합니다.
@@ -266,7 +267,7 @@
               </span>
             </span>
           </div>
-          <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">새로고침 시 자동 유지</span>
+          <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">기본 4.0시간 고정 · 새로고침 시 자동 유지</span>
         </h2>
 
         <!-- Timer Display with Remaining Time + Target Completion Time + Progress Bar -->
@@ -325,6 +326,13 @@
               <label style="margin: 0; font-weight: 600; cursor: pointer; color: #5b21b6;"><input type="checkbox" id="editActiveAlgAlcohol" style="margin-right: 4px;">알코올</label>
             </div>
           </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; padding-top: 6px; border-top: 1px dashed #cbd5e1; font-size: 0.8rem;">
+            <span style="font-weight: 700; color: #92400e;">컨디션 보조인자(+0.5h):</span>
+            <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveCofCold" style="margin-right: 4px;">감기/발열</label>
+            <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveCofPeriod" style="margin-right: 4px;">생리 주기</label>
+            <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveCofNsaids" style="margin-right: 4px;">진통제(NSAIDs)</label>
+            <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveCofFatigue" style="margin-right: 4px;">고피로/수면부족</label>
+          </div>
           <div style="display: flex; gap: 8px; justify-content: flex-end;">
             <button type="button" class="btn btn-outline btn-sm" onclick="closeActiveMealEdit()">취소</button>
             <button type="button" class="btn btn-safe btn-sm" onclick="saveActiveMealEdit()">식단 수정 반영</button>
@@ -375,19 +383,8 @@
             </div>
           </div>
 
-          <!-- Right: 안전시간 슬라이더 및 알레르겐/음주 -->
+          <!-- Right: 알레르겐/음주 및 컨디션 보조인자 (기본 4.0h 고정) -->
           <div>
-            <div class="form-group">
-              <label>
-                <span>식후 안전 시간 설정</span>
-                <span class="badge-req">필수 (기본 4.0h)</span>
-              </label>
-              <div class="slider-container">
-                <input type="range" id="safeHoursSlider" min="2" max="6" step="0.5" value="4.0" oninput="updateSafeHourLabel()">
-                <span id="safeHoursVal" class="slider-val">4.0시간</span>
-              </div>
-            </div>
-
             <div class="form-group">
               <label>
                 <span>섭취 음식 내 주의 요인 (알레르겐 · 음주)</span>
@@ -400,6 +397,19 @@
                 <label class="allergen-check-chip allergen-chip-alcohol"><input type="checkbox" id="algAlcohol" onchange="onAllergenChange()"><span>알코올/음주 (+1h)</span></label>
               </div>
             </div>
+
+            <div class="form-group">
+              <label>
+                <span>컨디션 보조 인자 (타이머 가산)</span>
+                <span class="badge-opt">선택 (해당 시 +0.5h · 기본 4.0h 고정)</span>
+              </label>
+              <div class="allergen-chip-grid">
+                <label class="allergen-check-chip cofactor-chip"><input type="checkbox" id="cofCold" onchange="onCofactorChange()"><span>감기/발열</span></label>
+                <label class="allergen-check-chip cofactor-chip"><input type="checkbox" id="cofPeriod" onchange="onCofactorChange()"><span>생리 주기</span></label>
+                <label class="allergen-check-chip cofactor-chip"><input type="checkbox" id="cofNsaids" onchange="onCofactorChange()"><span>진통제(NSAIDs)</span></label>
+                <label class="allergen-check-chip cofactor-chip"><input type="checkbox" id="cofFatigue" onchange="onCofactorChange()"><span>고피로/수면부족</span></label>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -407,6 +417,19 @@
           <button id="btnStartTimerPrimary" class="btn timer-primary-cta" onclick="startTimerManual()">타이머 가동 및 이력 저장</button>
           <button id="btnUpdateTimerOnly" class="btn btn-outline timer-secondary-cta" onclick="updateCurrentTimerOnly()">현재 식단/설정만 반영</button>
           <button class="btn btn-danger timer-secondary-cta" onclick="resetTimerScreenOnly()">정지/초기화</button>
+        </div>
+
+        <!-- PWA Push Notification Bar (환자 + 개발자 전용) -->
+        <div id="pushNotifyBar" class="push-notify-bar" style="display: none;">
+          <div class="push-notify-info">
+            <span id="pushStatusBadge" class="pill pill-neutral">알림 확인 중</span>
+            <span id="pushStatusDesc" class="push-notify-desc">식후 안전 타이머 백그라운드 알림 상태를 확인 중입니다.</span>
+          </div>
+          <div class="push-notify-actions">
+            <button type="button" id="btnPwaInstall" class="btn btn-outline btn-sm" style="display: none;" onclick="promptPwaInstall()">홈 화면에 앱 설치</button>
+            <button type="button" id="btnPushTest" class="btn btn-outline btn-sm" style="display: none;" onclick="sendTestPushNotification()">테스트 알림</button>
+            <button type="button" id="btnPushToggle" class="btn btn-sm" style="display: none;" onclick="togglePushSubscription()">타이머 알림 켜기</button>
+          </div>
         </div>
 
         <!-- Recent History Table (with Edit + Delete) -->
@@ -497,11 +520,7 @@
             <div class="planner-step-box">
               <div class="planner-step-title">
                 <span>1. 언제 운동(춤)을 시작하나요?</span>
-                <select id="plannerBaseHours" style="width: auto; padding: 3px 8px; font-size: 0.76rem;" onchange="updateMealCutoffPlanner()" title="기본 소화 안전 시간">
-                  <option value="3.0">기본 간격 3시간</option>
-                  <option value="4.0" selected>기본 간격 4시간 (권장)</option>
-                  <option value="5.0">기본 간격 5시간</option>
-                </select>
+                <span class="pill pill-neutral" style="font-size: 0.72rem;">기본 간격 4시간 고정</span>
               </div>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                 <input type="time" id="plannerExerciseTime" value="21:00" style="width: 128px; padding: 6px 9px;" oninput="onPlannerTimeInput()">
@@ -638,138 +657,7 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- VIEW 3: 일일 컨디션 및 다중 질환 트래커 (환자 모드 - Requirement #6) -->
-    <!-- ========================================================================= -->
-    <section id="view-condition" class="view-pane">
-      <div class="card">
-        <h2>
-          <div class="card-title-left">
-            <span>다중 질환 상태 실시간 트래커</span>
-            <span class="has-tooltip">
-              <span class="tooltip-icon">?</span>
-              <span class="tooltip-content">
-                <strong>보조인자 연동 안내</strong><br>
-                감기, 생리, 피로, NSAIDs 진통제 등은 면역 임계값을 낮춥니다. 체크 시 식후 안전 타이머에 자동으로 +0.5시간이 가산됩니다.
-              </span>
-            </span>
-          </div>
-          <span id="lastConditionSavedAt" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">최근 기록: 확인 중</span>
-        </h2>
-
-        <!-- Live Threshold Risk Banner -->
-        <div id="cofactorSummaryBanner" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 9px 13px; margin-bottom: 14px; font-size: 0.84rem; color: #065f46; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
-          <span><strong>면역 임계값 상태:</strong> 안정 (추가 가산 시간 없음)</span>
-          <span id="cofactorBufferPill" class="pill pill-safe">타이머 가산 +0.0h</span>
-        </div>
-
-        <!-- 1. 아나필락시스 -->
-        <div class="condition-group">
-          <div class="condition-title">
-            <span>아나필락시스 / FDEIA 전조 증상</span>
-            <span id="statusAnaBadge" style="color: var(--safe); font-size: 0.8rem;">정상/안정</span>
-          </div>
-          <div class="btn-toggle-group" id="groupAna">
-            <button class="btn-toggle active" data-val="NORMAL" onclick="setCondition('ana', 'NORMAL', this)">정상</button>
-            <button class="btn-toggle" data-val="WARNING" onclick="setCondition('ana', 'WARNING', this)">가려움/전조</button>
-            <button class="btn-toggle" data-val="ACUTE" onclick="setCondition('ana', 'ACUTE', this)">급성 발작</button>
-            <button class="btn-toggle" data-val="BIPHASIC_MONITOR" onclick="setCondition('ana', 'BIPHASIC_MONITOR', this)">이상성 관찰</button>
-          </div>
-        </div>
-
-        <!-- 2. 천식 -->
-        <div class="condition-group">
-          <div class="condition-title">
-            <span>천식 (Asthma) 조절도</span>
-            <span id="statusAsthmaBadge" style="color: var(--safe); font-size: 0.8rem;">정상/안정</span>
-          </div>
-          <div class="btn-toggle-group" id="groupAsthma">
-            <button class="btn-toggle active" data-val="NORMAL" onclick="setCondition('asthma', 'NORMAL', this)">정상</button>
-            <button class="btn-toggle" data-val="COUGH" onclick="setCondition('asthma', 'COUGH', this)">기침/답답</button>
-            <button class="btn-toggle" data-val="WHEEZING" onclick="setCondition('asthma', 'WHEEZING', this)">쌕쌕거림</button>
-            <button class="btn-toggle" data-val="INHALER_USED" onclick="setCondition('asthma', 'INHALER_USED', this)">흡입기 사용</button>
-            <button class="btn-toggle" data-val="CRITICAL" onclick="setCondition('asthma', 'CRITICAL', this)">호흡곤란</button>
-          </div>
-        </div>
-
-        <!-- 3. 보조 인자 -->
-        <div class="condition-group">
-          <div class="condition-title"><span>보조 인자 (면역 임계값 저하 요인)</span></div>
-          <label class="switch-label">
-            <span>감기 / 독감 (발열, 체온 상승)</span>
-            <input type="checkbox" id="cofCold" onchange="syncCofactors()">
-          </label>
-          <label class="switch-label">
-            <span>생리 주기 (호르몬 변화)</span>
-            <input type="checkbox" id="cofPeriod" onchange="syncCofactors()">
-          </label>
-          <label class="switch-label">
-            <span>NSAIDs 소염진통제 복용 (이부프로펜, 덱시부프로펜, 아스피린 등)</span>
-            <input type="checkbox" id="cofNsaids" onchange="syncCofactors()">
-          </label>
-
-          <div style="margin-top: 10px;">
-            <label><span>피로도 / 수면 부족 (1 보통 ~ 5 극심)</span></label>
-            <div class="slider-container">
-              <input type="range" id="fatigueSlider" min="1" max="5" value="1" oninput="document.getElementById('fatigueVal').innerText = this.value + '단계'; syncCofactors();">
-              <span id="fatigueVal" class="slider-val">1단계</span>
-            </div>
-          </div>
-
-          <div style="margin-top: 10px;">
-            <label><span>컨디션 특이사항 메모</span><span class="badge-opt">선택</span></label>
-            <input type="text" id="condNotesInput" placeholder="예: 아침에 가벼운 마른기침, 벤토린 휴대 확인">
-          </div>
-        </div>
-
-        <button class="btn" style="width: 100%;" onclick="saveStatusToDb()">현재 컨디션 기록 저장</button>
-      </div>
-
-      <!-- Saved Condition History Panel -->
-      <div class="card">
-        <h2>
-          <span>컨디션 저장 내역 (<span id="condHistoryCount">0</span>건)</span>
-          <button type="button" class="btn btn-outline btn-sm" onclick="loadConditionHistory()">새로고침</button>
-        </h2>
-
-        <div class="grid-3" style="margin-bottom: 12px;">
-          <div class="stat-box">
-            <div class="stat-label">총 기록 횟수</div>
-            <div id="condStatTotal" class="stat-value">0회</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">전조/천식 주의 기록</div>
-            <div id="condStatAlert" class="stat-value" style="color: var(--warning);">0회</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">평균 피로도</div>
-            <div id="condStatFatigue" class="stat-value">0.0 / 5</div>
-          </div>
-        </div>
-
-        <div class="table-container" style="max-height: 320px;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>기록 일시</th>
-                <th>아나필락시스</th>
-                <th>천식</th>
-                <th>보조 인자</th>
-                <th>피로도</th>
-                <th>메모</th>
-                <th>관리</th>
-              </tr>
-            </thead>
-            <tbody id="condHistoryTableBody">
-              <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">저장된 컨디션 기록이 없습니다.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div id="condHistoryPagination" class="pagination-bar"></div>
-      </div>
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- VIEW 4: 골든타임 응급 행동 지침 (환자 모드) -->
+    <!-- VIEW 3: 골든타임 응급 행동 지침 (환자 모드) -->
     <!-- ========================================================================= -->
     <section id="view-emergency" class="view-pane">
       <div class="card" style="border: 2px solid var(--danger);">
@@ -881,8 +769,7 @@
               <strong>부담 없이 기억나는 항목만 채우세요.</strong> 필수 칸이 없으며, 비워 둔 항목은 자동으로 깔끔하게 정리됩니다.
             </span>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="prefillTemplateFromTimer()">최근 식단 불러오기</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="prefillTemplateFromCondition()">오늘 컨디션 불러오기</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="prefillTemplateFromTimer()">최근 식단·보조인자 불러오기</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="resetMemoTemplateForm()">초기화</button>
             </div>
           </div>
@@ -1178,7 +1065,7 @@
 
         <div id="sysCheckedAt" style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">최근 검증 시각: -</div>
 
-        <div id="sysTableCountsGrid" class="grid-4" style="margin-bottom: 14px;"></div>
+        <div id="sysTableCountsGrid" class="grid-3" style="margin-bottom: 14px;"></div>
 
         <div class="table-container" style="max-height: 260px;">
           <table class="data-table">
@@ -1222,7 +1109,7 @@
           <div class="condition-group" style="margin-bottom: 0;">
             <div class="condition-title">즉시 백업 및 다운로드</div>
             <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
-              JSON 통합 백업은 환자 프로필, hist 마크다운 원본, 컨디션/식단 이력 전체와 SHA-256 무결성 해시를 포함합니다.
+              JSON 통합 백업은 환자 프로필, hist 마크다운 원본, 식단/타이머 이력 전체와 SHA-256 무결성 해시를 포함합니다.
             </p>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button type="button" class="btn btn-sm" onclick="createSnapshotBackup()">SQLite 스냅샷 생성</button>
@@ -1297,10 +1184,10 @@
 <script src="/static/js/app.js"></script>
 <script src="/static/js/timer.js"></script>
 <script src="/static/js/meals.js"></script>
-<script src="/static/js/condition.js"></script>
 <script src="/static/js/memo.js"></script>
 <script src="/static/js/report.js"></script>
 <script src="/static/js/system.js"></script>
 <script src="/static/js/admin.js"></script>
+<script src="/static/js/pwa.js"></script>
 </body>
 </html>

@@ -10,11 +10,14 @@ Replaces single-threaded stdlib http.server with FastAPI + Uvicorn while preserv
 - Existing Clinical Dashboard, Timer, Condition Tracker, AI Memo, Report & Backup APIs
 """
 
+import asyncio
 import json
+import logging
 import mimetypes
 import os
 import sys
 import urllib.parse
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Dict, Optional
 
@@ -36,10 +39,13 @@ from src.harness.gemini_converter import ClinicalMemoConverter, load_env_file
 load_env_file()
 
 from src.harness.auth import SESSION_COOKIE_NAME, AuthManager, can_access_mode
-from src.harness.models import AnaphylaxisStatus, AsthmaStatus, MultiConditionStatus, now_kst
+from src.harness.models import now_kst
 from src.harness.parser import HistParser
+from src.harness.push_notifier import PushNotifier
 from src.harness.reporter import MedicalReporter
 from src.harness.storage import StorageManager
+
+logger = logging.getLogger("sentinel.server")
 
 
 PORT = int(os.environ.get("PORT", 3003))
@@ -54,6 +60,7 @@ BACKUP_DIR = os.path.join(PROJECT_ROOT, "backups")
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 class _AuthError(Exception):
@@ -125,22 +132,52 @@ def create_app(
     auth: Optional[AuthManager] = None,
     hist_dir: Optional[str] = None,
     seed_admin: bool = True,
+    push_notifier: Optional[PushNotifier] = None,
+    enable_push_worker: bool = True,
 ) -> FastAPI:
-    """FastAPI 앱 팩토리 (테스트 격리 및 추후 프론트엔드 빌드 서빙 확장 대응)."""
+    """FastAPI 앱 팩토리 (테스트 격리 및 PWA/Web Push 백그라운드 워커 대응)."""
     store = storage or StorageManager(db_path=DB_PATH, backup_dir=BACKUP_DIR)
     auth_mgr = auth or AuthManager(db_path=store.db_path)
     if seed_admin:
         auth_mgr.seed_initial_admin_from_env()
     resolved_hist_dir = hist_dir or HIST_DIR
+    notifier = push_notifier or PushNotifier(storage=store)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        worker_task = None
+        if enable_push_worker:
+            async def _push_timer_loop():
+                while True:
+                    try:
+                        await asyncio.to_thread(notifier.check_and_notify_active_timer)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        logger.warning("Push timer worker iteration error: %s", exc)
+                    await asyncio.sleep(30)
+
+            worker_task = asyncio.create_task(_push_timer_loop())
+        try:
+            yield
+        finally:
+            if worker_task is not None:
+                worker_task.cancel()
+                try:
+                    await worker_task
+                except asyncio.CancelledError:
+                    pass
 
     app = FastAPI(
         title="Anaphylaxis Sentinel API",
-        version="1.2.0",
-        description="FDEIA & Asthma clinical tracking, RBAC auth, and reporting server",
+        version="1.3.0",
+        description="FDEIA & Asthma clinical tracking, RBAC auth, PWA push alerts, and reporting server",
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
+    app.state.push_notifier = notifier
 
     # 추후 2단계 Vite 개발 서버 연동 시 환경변수로 CORS 허용 가능
     cors_origins_env = os.environ.get("SENTINEL_CORS_ORIGINS", "").strip()
@@ -227,6 +264,42 @@ def create_app(
             raise HTTPException(status_code=404, detail="File Not Found")
         return FileResponse(
             index_path,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def serve_manifest():
+        manifest_path = os.path.join(STATIC_DIR, "manifest.webmanifest")
+        if not os.path.isfile(manifest_path):
+            raise HTTPException(status_code=404, detail="File Not Found")
+        return FileResponse(
+            manifest_path,
+            media_type="application/manifest+json; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/sw.js", include_in_schema=False)
+    def serve_service_worker():
+        sw_path = os.path.join(STATIC_DIR, "sw.js")
+        if not os.path.isfile(sw_path):
+            raise HTTPException(status_code=404, detail="File Not Found")
+        return FileResponse(
+            sw_path,
+            media_type="application/javascript; charset=utf-8",
+            headers={
+                "Cache-Control": "no-cache",
+                "Service-Worker-Allowed": "/",
+            },
+        )
+
+    @app.get("/offline-emergency.html", include_in_schema=False)
+    def serve_offline_emergency():
+        em_path = os.path.join(STATIC_DIR, "offline-emergency.html")
+        if not os.path.isfile(em_path):
+            raise HTTPException(status_code=404, detail="File Not Found")
+        return FileResponse(
+            em_path,
             media_type="text/html; charset=utf-8",
             headers={"Cache-Control": "no-cache"},
         )
@@ -507,12 +580,10 @@ def create_app(
     def get_summary_report(_user: Dict[str, Any] = auth_caregiver):
         episodes = store.list_all_episodes()
         profile = store.get_patient_profile()
-        condition_logs = store.get_condition_status_history(limit=100)
         meal_analytics = store.get_meal_analytics(episodes=episodes)
         resp = MedicalReporter.generate_longitudinal_report(
             episodes=episodes,
             profile=profile,
-            condition_logs=condition_logs,
             meal_analytics=meal_analytics,
         )
         return PlainTextResponse(resp, media_type="text/plain; charset=utf-8")
@@ -578,61 +649,7 @@ def create_app(
         except Exception as exc:
             return JSONResponse({"error": str(exc)}, status_code=500)
 
-    # ------------------ 5. 컨디션 트래커 / 타이머 / 식단 / AI 메모 (patient mode) ------------------
-    @app.get("/api/status")
-    def get_status(_user: Dict[str, Any] = auth_patient):
-        cond = store.get_latest_condition_status()
-        return {
-            "recorded_at": cond.recorded_at,
-            "anaphylaxis_status": cond.anaphylaxis_status.name,
-            "asthma_status": cond.asthma_status.name,
-            "cold_flu_active": cond.cold_flu_active,
-            "menstruation_active": cond.menstruation_active,
-            "fatigue_level": cond.fatigue_level,
-            "nsaids_taken": cond.nsaids_taken,
-            "notes": cond.notes,
-        }
-
-    @app.get("/api/status/history")
-    def get_status_history(
-        _user: Dict[str, Any] = auth_patient,
-        limit: int = Query(default=50),
-    ):
-        return store.get_condition_status_history(limit=max(1, min(limit, 1000)))
-
-    @app.post("/api/status")
-    def post_status(
-        _user: Dict[str, Any] = auth_patient,
-        req: Dict[str, Any] = Depends(_read_json_body),
-    ):
-        try:
-            status = MultiConditionStatus(
-                anaphylaxis_status=AnaphylaxisStatus[req.get("anaphylaxis_status", "NORMAL")],
-                asthma_status=AsthmaStatus[req.get("asthma_status", "NORMAL")],
-                cold_flu_active=bool(req.get("cold_flu_active", False)),
-                menstruation_active=bool(req.get("menstruation_active", False)),
-                fatigue_level=int(req.get("fatigue_level", 1)),
-                nsaids_taken=bool(req.get("nsaids_taken", False)),
-                notes=str(req.get("notes", "")).strip(),
-                recorded_at=now_kst().isoformat(),
-            )
-            store.save_condition_status(status)
-            return {"status": "success", "recorded_at": status.recorded_at}
-        except Exception as exc:
-            return JSONResponse({"error": str(exc)}, status_code=400)
-
-    @app.post("/api/status/delete")
-    def post_delete_status(
-        _user: Dict[str, Any] = auth_patient,
-        req: Dict[str, Any] = Depends(_read_json_body),
-    ):
-        try:
-            log_id = int(req.get("id", 0))
-            success = store.delete_condition_status(log_id)
-            return {"status": "deleted" if success else "not_found"}
-        except Exception as exc:
-            return JSONResponse({"error": str(exc)}, status_code=400)
-
+    # ------------------ 5. 타이머 / 식단 / AI 메모 (patient mode) ------------------
     @app.get("/api/timer/active")
     def get_active_timer(_user: Dict[str, Any] = auth_patient):
         return store.get_active_timer() or {}
@@ -645,9 +662,9 @@ def create_app(
         try:
             meal_date = req.get("meal_date", None)
             meal_time = req.get("meal_time", "20:00")
-            safe_hours = float(req.get("safe_hours", 4.0))
+            safe_hours = StorageManager.FIXED_BASE_SAFE_HOURS
             allergen_tags = req.get("allergen_tags", [])
-            cofactor_tags = req.get("cofactor_tags", None)
+            cofactor_tags = req.get("cofactor_tags", [])
             meal_type = req.get("meal_type", "식사")
             meal_desc = req.get("meal_desc", "")
             sync_history = bool(req.get("sync_history", False))
@@ -699,13 +716,13 @@ def create_app(
         try:
             new_id = store.log_timer_history(
                 req.get("meal_time", ""),
-                float(req.get("safe_hours", 4.0)),
+                StorageManager.FIXED_BASE_SAFE_HOURS,
                 req.get("allergen_tags", []),
                 meal_type=req.get("meal_type", "식사"),
                 meal_desc=req.get("meal_desc", ""),
                 zone_recorded=req.get("zone", "DANGER"),
                 message=req.get("message", ""),
-                cofactor_tags=req.get("cofactor_tags", None),
+                cofactor_tags=req.get("cofactor_tags", []),
                 meal_date=req.get("meal_date", None),
                 link_active_timer=bool(req.get("link_active_timer", True)),
             )
@@ -726,7 +743,7 @@ def create_app(
                 meal_desc=req.get("meal_desc"),
                 meal_date=req.get("meal_date"),
                 meal_time=req.get("meal_time"),
-                safe_hours=req.get("safe_hours"),
+                safe_hours=StorageManager.FIXED_BASE_SAFE_HOURS,
                 allergen_tags=req.get("allergen_tags"),
                 cofactor_tags=req.get("cofactor_tags"),
             )
@@ -751,6 +768,55 @@ def create_app(
     @app.get("/api/meals/analytics")
     def get_meal_analytics(_user: Dict[str, Any] = auth_patient):
         return store.get_meal_analytics()
+
+    # ------------------ 5-1. PWA Web Push 알림 (환자 + 개발자 전용) ------------------
+    @app.get("/api/push/config")
+    def get_push_config(user: Dict[str, Any] = auth_patient):
+        return notifier.get_config_summary(user_id=user["id"])
+
+    @app.post("/api/push/subscribe")
+    def post_push_subscribe(
+        request: Request,
+        user: Dict[str, Any] = auth_patient,
+        req: Dict[str, Any] = Depends(_read_json_body),
+    ):
+        endpoint = str(req.get("endpoint") or "").strip()
+        keys = req.get("keys") if isinstance(req.get("keys"), dict) else {}
+        p256dh = str(keys.get("p256dh") or "").strip()
+        auth_key = str(keys.get("auth") or "").strip()
+        if not endpoint or not endpoint.startswith("https://") or not p256dh or not auth_key:
+            return JSONResponse({"ok": False, "error": "유효한 푸시 구독 정보(endpoint/keys)가 필요합니다."}, status_code=400)
+
+        sub_id = store.upsert_push_subscription(
+            user_id=user["id"],
+            endpoint=endpoint,
+            p256dh=p256dh,
+            auth=auth_key,
+            user_agent=request.headers.get("user-agent", ""),
+        )
+        return {"ok": True, "id": sub_id}
+
+    @app.post("/api/push/unsubscribe")
+    def post_push_unsubscribe(
+        user: Dict[str, Any] = auth_patient,
+        req: Dict[str, Any] = Depends(_read_json_body),
+    ):
+        endpoint = str(req.get("endpoint") or "").strip()
+        if not endpoint:
+            return JSONResponse({"ok": False, "error": "endpoint가 필요합니다."}, status_code=400)
+        deleted = store.delete_push_subscription(endpoint=endpoint, user_id=user["id"])
+        return {"ok": True, "deleted": deleted}
+
+    @app.post("/api/push/test")
+    def post_push_test(
+        user: Dict[str, Any] = auth_patient,
+        req: Dict[str, Any] = Depends(_read_json_body),
+    ):
+        endpoint = str(req.get("endpoint") or "").strip() or None
+        res = notifier.send_test_notification(user_id=user["id"], endpoint=endpoint)
+        if res.get("target_count", 0) == 0:
+            return JSONResponse({"ok": False, "sent": 0, "error": "이 계정에 등록된 푸시 알림 기기가 없습니다."}, status_code=400)
+        return JSONResponse(res, status_code=200 if res.get("sent", 0) > 0 else 502)
 
     @app.post("/api/convert-memo")
     def post_convert_memo(

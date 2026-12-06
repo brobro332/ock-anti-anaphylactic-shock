@@ -73,20 +73,23 @@
     const mealTime = document.getElementById('mealTimeInput')?.value || '';
     const mealDesc = (document.getElementById('mealDescInput')?.value || '').trim();
     const algs = getSelectedAllergens();
+    const cofs = getSelectedCofactors();
 
     let srcTime = mealTime;
     let srcDesc = mealDesc;
     let srcAlgs = algs;
+    let srcCofs = cofs;
 
     if (!srcDesc && cachedTimerHistory && cachedTimerHistory.length > 0) {
       const latest = cachedTimerHistory[0];
       srcTime = latest.meal_time || srcTime;
       srcDesc = latest.meal_desc || '';
       srcAlgs = latest.allergen_tags || [];
+      if (!srcCofs.length) srcCofs = latest.cofactor_tags || [];
     }
 
-    if (!srcTime && !srcDesc && !srcAlgs.length) {
-      alert('불러올 식후 타이머 식단 기록이 없습니다.');
+    if (!srcTime && !srcDesc && !srcAlgs.length && !srcCofs.length) {
+      alert('불러올 식후 타이머 식단/보조인자 기록이 없습니다.');
       return;
     }
 
@@ -102,28 +105,16 @@
       }
     });
 
-    if (srcAlgs.includes('알코올') || srcAlgs.includes('음주')) {
-      document.querySelectorAll('#tplCofactorChips .chip-btn').forEach(btn => {
-        if ((btn.dataset.val || '').includes('알코올')) {
-          btn.classList.add('active-danger');
-        }
-      });
-    }
-  }
-
-  function prefillTemplateFromCondition() {
-    const cofs = getSelectedCofactors();
-    if (!cofs.length) {
-      alert('현재 일일 컨디션 트래커에 활성화된 보조인자가 없습니다.');
-      return;
-    }
     document.querySelectorAll('#tplCofactorChips .chip-btn').forEach(btn => {
       const v = btn.dataset.val || '';
+      if ((srcAlgs.includes('알코올') || srcAlgs.includes('음주')) && v.includes('알코올')) {
+        btn.classList.add('active-danger');
+      }
       if (
-        (cofs.includes('감기') && v.includes('감기')) ||
-        (cofs.includes('생리') && v.includes('생리')) ||
-        (cofs.includes('NSAIDs') && v.includes('NSAIDs')) ||
-        (cofs.includes('고피로') && v.includes('피로'))
+        (srcCofs.includes('감기') && v.includes('감기')) ||
+        (srcCofs.includes('생리') && v.includes('생리')) ||
+        (srcCofs.includes('NSAIDs') && v.includes('NSAIDs')) ||
+        (srcCofs.includes('고피로') && v.includes('피로'))
       ) {
         btn.classList.add(v.includes('NSAIDs') ? 'active-danger' : 'active-warning');
       }

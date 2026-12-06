@@ -649,6 +649,14 @@
       border-color: #7c3aed;
       color: #5b21b6;
     }
+    .allergen-check-chip.cofactor-chip input[type="checkbox"] {
+      accent-color: #d97706;
+    }
+    .allergen-check-chip.cofactor-chip:has(input:checked) {
+      background: #fffbeb;
+      border-color: #d97706;
+      color: #92400e;
+    }
     .meal-datetime-row {
       display: flex;
       gap: 6px;
@@ -706,6 +714,39 @@
     .timer-primary-cta {
       flex: 1;
       min-width: 180px;
+    }
+
+    /* PWA Push Notification Bar */
+    .push-notify-bar {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .push-notify-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      min-width: 200px;
+    }
+    .push-notify-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .push-notify-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
     }
 
     /* Inline Active Meal Edit Panel */

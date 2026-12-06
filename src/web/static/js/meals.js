@@ -335,7 +335,7 @@
 
   function updateMealCutoffPlanner() {
     const timeVal = document.getElementById('plannerExerciseTime')?.value || '21:00';
-    const baseHours = parseFloat(document.getElementById('plannerBaseHours')?.value || '4.0');
+    const baseHours = 4.0;
 
     const hasWheat = document.getElementById('planAlgWheat')?.classList.contains('active-warning');
     const hasShrimp = document.getElementById('planAlgShrimp')?.classList.contains('active-danger');

@@ -16,7 +16,6 @@ from src.harness.safety_timer import SafetyTimerCalculator, SafetyZone
 from src.harness.analyzer import CausalAnalyzer
 from src.harness.reporter import MedicalReporter
 from src.harness.gemini_converter import ClinicalMemoConverter
-from src.harness.models import MultiConditionStatus, AnaphylaxisStatus, AsthmaStatus
 from src.harness.auth import AuthManager, can_access_mode
 
 
@@ -171,38 +170,51 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertEqual(active["meal_desc"], "버거킹 치킨버거 세트")
         self.assertIn("계란", active["allergen_tags"])
 
-    def test_condition_history_meal_analytics_and_longitudinal_report(self):
-        """트래커 저장 내역, 식단 분석 및 의사용 추이 종합 보고서 검증"""
-        st = MultiConditionStatus(
-            anaphylaxis_status=AnaphylaxisStatus.WARNING,
-            asthma_status=AsthmaStatus.COUGH,
-            cold_flu_active=True,
-            fatigue_level=4,
-            notes="가벼운 기침 및 피로"
+    def test_meal_analytics_and_longitudinal_report(self):
+        """타이머 병합 보조인자, 식단 분석 및 의사용 추이 종합 보고서 검증"""
+        self.storage.log_timer_history(
+            "19:30", 4.0, ["밀가루"], meal_type="저녁", meal_desc="버거킹 치킨버거", cofactor_tags=["감기", "고피로"]
         )
-        self.storage.save_condition_status(st)
-        cond_hist = self.storage.get_condition_status_history()
-        self.assertEqual(len(cond_hist), 1)
-        self.assertEqual(cond_hist[0]["notes"], "가벼운 기침 및 피로")
+        self.storage.log_timer_history("12:30", 4.0, [], meal_type="점심", meal_desc="된장찌개", cofactor_tags=[])
 
-        self.storage.log_timer_history("19:30", 4.0, ["밀가루"], meal_type="저녁", meal_desc="버거킹 치킨버거")
-        self.storage.log_timer_history("12:30", 4.0, [], meal_type="점심", meal_desc="된장찌개")
+        sample_md = """## 1. 기본 의료 프로필 (고정 정보)
+* **총 알레르기 수치:** 1700
+* **주요 알레르겐:** 밀가루, 계란
 
-        profile, episode = HistParser.parse_file("hist/20261129.md")
+## 2. 아나필락시스 증상 기록
+* **발생 일시:** 2026년 11월 29일 (일) 21:10경
+* **추정 유발 요인:** 버거킹 치킨버거 (밀가루)
+* **보조 인자:** 식후 춤
+* **사진 기록 여부:** [ ] 있음 / [x] 없음
+
+### ③ 계통별 증상 체크
+* **피부:** [x] 두드러기/발진
+* **호흡기:** [x] 숨참/거친 숨
+
+### ④ 응급 조치 및 진료 참고 메모
+* **에피네프린 자가주사제 사용 여부:** [ ] 사용 / [x] 미사용
+* **천식 호흡기 사용 여부:** [ ] 사용 / [x] 미사용
+"""
+        profile, episode = HistParser.parse_content(sample_md, filepath="hist/20261129.md")
         self.storage.save_patient_profile(profile)
         self.storage.save_episode(episode)
 
         analytics = self.storage.get_meal_analytics()
         self.assertEqual(analytics["total_meals"], 2)
         self.assertEqual(analytics["allergen_counts"]["밀가루"], 1)
+        self.assertEqual(analytics["cofactor_exposed_count"], 1)
+        self.assertEqual(analytics["cofactor_counts"]["감기"], 1)
+        self.assertEqual(analytics["cofactor_counts"]["고피로"], 1)
         self.assertGreaterEqual(len(analytics["correlated_meals"]), 1)
 
         summary_md = MedicalReporter.generate_longitudinal_report(
-            [episode], profile, condition_logs=cond_hist, meal_analytics=analytics
+            [episode], profile, meal_analytics=analytics
         )
         self.assertIn("누적 추이 종합 요약서", summary_md)
         self.assertIn("누적 에피소드 시계열 추이표", summary_md)
         self.assertIn("일상 관리 추이", summary_md)
+        self.assertIn("감기 1회", summary_md)
+        self.assertIn("기본 4.0시간 고정", summary_md)
 
     def test_backup_export_verify_and_integrity(self):
         """무결성 검증, JSON 백업 SHA-256 검증 및 변조 탐지 테스트"""
@@ -273,11 +285,14 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertIn("**조치:**<br>- 에피니온 정 1알 복용<br>- 1시간 경과 관찰", joined)
         self.assertIn("**22:00**", joined)
 
-    def test_timer_db_buffers_and_legacy_migration(self):
-        """알레르겐·일일컨디션 가산 시간 DB 저장, 수정 재계산 및 기존 DB 무손실 자동 보정 검증"""
-        # 1. 컨디션 트래커 보조인자(감기) 저장 후 타이머 기록 -> 기본 4.0 + 알레르겐 1.0 + 컨디션 0.5 = 5.5
-        self.storage.save_condition_status(MultiConditionStatus(cold_flu_active=True, nsaids_taken=True))
-        hist_id = self.storage.log_timer_history("19:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="치킨버거")
+    def test_timer_db_buffers_fixed_4h_and_legacy_cleanup_migration(self):
+        """기본 4.0h 고정, 타이머 병합 보조인자 가산 저장·수정 재계산 및 구 DB condition_status_logs 정리 검증"""
+        import sqlite3
+
+        # 1. 다른 safe_hours(예: 2.5)를 넘겨도 기본 4.0h 고정 + 알레르겐 1.0 + 컨디션 0.5 = 5.5
+        hist_id = self.storage.log_timer_history(
+            "19:00", 2.5, ["밀가루"], meal_type="저녁", meal_desc="치킨버거", cofactor_tags=["감기", "NSAIDs"]
+        )
         logs = self.storage.get_timer_history()
         self.assertEqual(logs[0]["safe_hours"], 4.0)
         self.assertEqual(logs[0]["allergen_buffer_hours"], 1.0)
@@ -285,21 +300,26 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertEqual(logs[0]["effective_safe_hours"], 5.5)
         self.assertEqual(logs[0]["cofactor_tags"], ["감기", "NSAIDs"])
 
-        # 2. 이력 수정 시 알레르겐·보조인자 해제 -> 4.0으로 자동 재계산
-        self.storage.update_timer_history(hist_id, allergen_tags=[], cofactor_tags=[])
+        # 2. 이력 수정 시 알레르겐·보조인자 해제 -> 4.0으로 자동 재계산 (safe_hours는 4.0 고정)
+        self.storage.update_timer_history(hist_id, safe_hours=6.0, allergen_tags=[], cofactor_tags=[])
         updated_logs = self.storage.get_timer_history()
+        self.assertEqual(updated_logs[0]["safe_hours"], 4.0)
         self.assertEqual(updated_logs[0]["allergen_buffer_hours"], 0.0)
         self.assertEqual(updated_logs[0]["cofactor_buffer_hours"], 0.0)
         self.assertEqual(updated_logs[0]["effective_safe_hours"], 4.0)
 
-        # 2-1. 타이머 실행 중 일일 컨디션(고피로 4단계) 저장 시 활성 타이머 + 연결된 이력 즉시 동기화
-        self.storage.save_active_timer("20:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="피자", cofactor_tags=[])
-        h2 = self.storage.log_timer_history("20:00", 4.0, ["밀가루"], meal_type="저녁", meal_desc="피자", cofactor_tags=[])
-        self.assertEqual(self.storage.get_timer_history()[0]["effective_safe_hours"], 5.0)
-        self.storage.save_condition_status(MultiConditionStatus(fatigue_level=4))
+        # 2-1. 활성 타이머에 보조인자 직접 병합 저장 및 이력 수정 동기화 검증
+        self.storage.save_active_timer(
+            "20:00", 3.0, ["밀가루"], meal_type="저녁", meal_desc="피자", cofactor_tags=["고피로"]
+        )
+        h2 = self.storage.log_timer_history(
+            "20:00", 3.0, ["밀가루"], meal_type="저녁", meal_desc="피자", cofactor_tags=["고피로"]
+        )
         synced_active = self.storage.get_active_timer()
         synced_log = [l for l in self.storage.get_timer_history() if l["id"] == h2][0]
+        self.assertEqual(synced_active["safe_hours"], 4.0)
         self.assertEqual(synced_active["effective_safe_hours"], 5.5)
+        self.assertEqual(synced_active["cofactor_tags"], ["고피로"])
         self.assertEqual(synced_log["cofactor_buffer_hours"], 0.5)
         self.assertEqual(synced_log["cofactor_tags"], ["고피로"])
         self.assertEqual(synced_log["effective_safe_hours"], 5.5)
@@ -311,8 +331,8 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertGreater(rp["avg_effective_safe_hours"], 4.0)
         self.assertEqual(len(rp["meal_type_risk"]), 4)
 
-        # 3. 기존 서버 DB(구 스키마 + 컨디션 기록 존재) 시뮬레이션 -> StorageManager 초기화 시 알레르겐+컨디션 자동 보정
-        import sqlite3
+        # 3. 기존 서버 DB(구 스키마 + condition_status_logs 존재) 시뮬레이션
+        #    -> StorageManager 초기화 시 기존 보조인자 이관 후 condition_status_logs 테이블 자동 삭제(v4)
         legacy_db = "data/test_legacy_sentinel.db"
         if os.path.exists(legacy_db):
             os.remove(legacy_db)
@@ -363,6 +383,14 @@ class TestAnaphylaxisHarness(unittest.TestCase):
             self.assertEqual(m_logs[0]["cofactor_buffer_hours"], 0.5)
             self.assertEqual(m_logs[0]["cofactor_tags"], ["감기"])
             self.assertEqual(m_logs[0]["effective_safe_hours"], 5.5)
+
+            # v4 마이그레이션으로 condition_status_logs 테이블이 완전히 제거되었는지 확인
+            chk_conn = sqlite3.connect(legacy_db)
+            tables = [r[0] for r in chk_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            ver = chk_conn.execute("PRAGMA user_version").fetchone()[0]
+            chk_conn.close()
+            self.assertNotIn("condition_status_logs", tables)
+            self.assertGreaterEqual(ver, 4)
         finally:
             if os.path.exists(legacy_db):
                 os.remove(legacy_db)

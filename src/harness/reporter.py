@@ -291,14 +291,12 @@ class MedicalReporter:
         cls,
         episodes: List[Episode],
         profile: PatientProfile,
-        condition_logs: Optional[List[Dict[str, Any]]] = None,
         meal_analytics: Optional[Dict[str, Any]] = None,
     ) -> str:
         """
         Generates a concise, non-exaggerated Longitudinal Trend Summary Report
-        consolidating ALL episodes (with full symptom lists), condition logs, and meal exposures.
+        consolidating ALL episodes (with full symptom lists) and meal/cofactor exposures.
         """
-        condition_logs = condition_logs or []
         meal_analytics = meal_analytics or {}
         generated_at = now_kst().strftime("%Y-%m-%d %H:%M")
 
@@ -321,7 +319,7 @@ class MedicalReporter:
             "# [전문의 진료 참고용] 아나필락시스 및 FDEIA 누적 추이 종합 요약서",
             "",
             f"> **문서 작성 원칙 (작성일시: {generated_at}):** {cls.REPORT_PRINCIPLE_NOTICE} "
-            f"(집계 대상: 에피소드 {total_eps}건, 일일 컨디션 로그 {len(condition_logs)}건, 식단 기록 {meal_analytics.get('total_meals', 0)}건)",
+            f"(집계 대상: 에피소드 {total_eps}건, 식단·타이머 기록 {meal_analytics.get('total_meals', 0)}건)",
             "",
             "## 1. 환자 기본 프로필 및 누적 기록 요약",
             f"* **환자 구분:** {profile.name} (ID: {profile.id})",
@@ -331,7 +329,7 @@ class MedicalReporter:
             f"* **보유 상비 약물:** {profile.epipen_name} (유효기간: {profile.epipen_expiry or '미기재'}) / {profile.inhaler_name}",
             f"* **관찰 기간 / 총 기록:** {period_str} / 총 **{total_eps}건** (2개 이상 계통 보고 **{wao_count}건**)",
             f"* **시야 이상·실신감 보고:** **{syncope_count}건** / 에피네프린 투여 **{epipen_count}건** / 2차 증상 재발 보고 **{biphasic_count}건**",
-            f"* **식후 안전시간 관리 설정:** 기본 {profile.safe_post_meal_hours}시간 (고위험 알레르겐 +1.0h, 알코올 +1.0h, 보조인자 +0.5h)",
+            f"* **식후 안전시간 관리 설정:** 기본 4.0시간 고정 (고위험 알레르겐 +1.0h, 알코올 +1.0h, 컨디션 보조인자 +0.5h)",
             "",
             "---",
             "",
@@ -390,55 +388,27 @@ class MedicalReporter:
         else:
             lines.append("누적 통계 산출을 위한 에피소드 데이터가 부족합니다.")
 
-        # 4. 식단 알레르겐 노출 및 일일 컨디션 추이
+        # 4. 식단 알레르겐 노출 및 컨디션 보조인자 추이
         lines.extend([
             "",
             "---",
             "",
-            "## 4. 일상 관리 추이 (식단 기록 및 컨디션 트래커 요약)",
+            "## 4. 일상 관리 추이 (식단 기록 및 보조인자 요약)",
         ])
 
         total_meals = meal_analytics.get("total_meals", 0)
         alg_exposed = meal_analytics.get("allergen_exposed_count", 0)
         alg_counts = meal_analytics.get("allergen_counts", {})
+        cof_counts = meal_analytics.get("cofactor_counts", {})
+        cof_exposed = meal_analytics.get("cofactor_exposed_count", 0)
+        compound_cnt = meal_analytics.get("risk_patterns", {}).get("compound_risk_count", 0)
         meal_alg_summary = ", ".join([f"{k} {v}회" for k, v in alg_counts.items()]) if alg_counts else "노출 기록 없음"
-
-        cond_total = len(condition_logs)
-        recent_memos = []
-        if cond_total > 0:
-            ana_warn = sum(1 for c in condition_logs if c.get("anaphylaxis_status") != "NORMAL")
-            asthma_warn = sum(1 for c in condition_logs if c.get("asthma_status") != "NORMAL")
-            cold_cnt = sum(1 for c in condition_logs if c.get("cold_flu_active"))
-            period_cnt = sum(1 for c in condition_logs if c.get("menstruation_active"))
-            nsaids_cnt = sum(1 for c in condition_logs if c.get("nsaids_taken"))
-            avg_fatigue = sum(int(c.get("fatigue_level", 1)) for c in condition_logs) / cond_total
-            cond_summary = (
-                f"총 {cond_total}회 기록 | 전조/발작 보고 {ana_warn}회, 천식 증상 보고 {asthma_warn}회 | "
-                f"보조인자(감기 {cold_cnt}회, 생리 {period_cnt}회, NSAIDs {nsaids_cnt}회) | 평균 피로도 {avg_fatigue:.1f}/5.0"
-            )
-            latest_cond = condition_logs[0]
-            latest_cond_str = (
-                f"{str(latest_cond.get('recorded_at', ''))[:16].replace('T', ' ')} "
-                f"(아나필락시스: {latest_cond.get('anaphylaxis_status')}, 천식: {latest_cond.get('asthma_status')}, 피로도: {latest_cond.get('fatigue_level')})"
-            )
-            for c in condition_logs:
-                note_txt = str(c.get("notes") or "").strip()
-                if note_txt:
-                    dt_lbl = str(c.get("recorded_at", ""))[:16].replace("T", " ")
-                    recent_memos.append(f"[{dt_lbl}] {note_txt}")
-                if len(recent_memos) >= 5:
-                    break
-        else:
-            cond_summary = "저장된 일일 컨디션 기록 없음"
-            latest_cond_str = "없음"
+        cof_summary = ", ".join([f"{k} {v}회" for k, v in cof_counts.items()]) if cof_counts else "기록 없음"
 
         lines.extend([
-            f"* **식단 타이머 누적 기록:** 총 {total_meals}건 (주의 알레르겐 포함 식사 {alg_exposed}건: {meal_alg_summary})",
-            f"* **일일 컨디션 누적 추이:** {cond_summary}",
-            f"* **최근 컨디션 상태:** {latest_cond_str}",
+            f"* **식단 타이머 누적 기록:** 총 {total_meals}건 (주의 알레르겐·음주 포함 식사 {alg_exposed}건: {meal_alg_summary})",
+            f"* **타이머 동반 컨디션 보조인자:** 총 {cof_exposed}건 ({cof_summary}) / 복합 위험 식사 {compound_cnt}건",
         ])
-        if recent_memos:
-            lines.append(f"* **최근 환자 컨디션 메모 원문 (최대 5건):** {' / '.join(recent_memos)}")
 
         # 5. 진료 시 확인 요청 사항
         lines.extend([

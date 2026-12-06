@@ -166,17 +166,23 @@ def main():
     elif args.command == "status":
         profile = storage.get_patient_profile()
         episodes = storage.list_all_episodes()
-        cond = storage.get_latest_condition_status()
+        active_timer = storage.get_active_timer()
         print("=== [Sentinel System Status] ===")
         print(f"Patient: {profile.name} | Total IgE: {profile.total_ige}")
         print(f"Diagnosis: {profile.primary_diagnosis}")
         print(f"Total Stored Episodes: {len(episodes)}")
         for ep in episodes:
             print(f" - [{ep.id}] {ep.incident_date} {ep.onset_time} | Triggers: {ep.suspected_triggers}")
-        print(f"\n[Latest Condition Tracker Status] ({cond.recorded_at})")
-        print(f" - Anaphylaxis: {cond.anaphylaxis_status.name}")
-        print(f" - Asthma: {cond.asthma_status.name}")
-        print(f" - Cold/Flu: {cond.cold_flu_active} | Menstruation: {cond.menstruation_active} | Fatigue: {cond.fatigue_level}/5")
+        if active_timer:
+            print(f"\n[Active Safety Timer]")
+            print(
+                f" - Meal: {active_timer.get('meal_date')} {active_timer.get('meal_time')} "
+                f"[{active_timer.get('meal_type')}] {active_timer.get('meal_desc') or '-'}"
+            )
+            print(
+                f" - Effective Safe Hours: {active_timer.get('effective_safe_hours')}h "
+                f"| Allergens: {active_timer.get('allergen_tags')} | Cofactors: {active_timer.get('cofactor_tags')}"
+            )
 
     elif args.command == "reset-password":
         auth = AuthManager()

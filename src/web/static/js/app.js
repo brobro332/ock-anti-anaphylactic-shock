@@ -1,7 +1,5 @@
 // Shared State, Navigation, Mobile Drawer/Bottom Nav & Bootstrap
 
-  let currentAnaStatus = 'NORMAL';
-  let currentAsthmaStatus = 'NORMAL';
   let selectedEpisodeId = null;
   let currentReportMode = 'summary'; // 'summary' | 'episode'
   let isTimerActive = true;
@@ -14,17 +12,6 @@
   let currentMemoMode = 'template'; // 'template' (default) | 'free'
   let editingHistoryId = null;
   let uploadedBackupPayload = null;
-
-  const STATUS_LABELS = {
-    NORMAL: '정상',
-    WARNING: '가려움/전조',
-    ACUTE: '급성 발작',
-    BIPHASIC_MONITOR: '이상성 관찰',
-    COUGH: '기침/답답',
-    WHEEZING: '쌕쌕거림',
-    INHALER_USED: '흡입기 사용',
-    CRITICAL: '호흡곤란'
-  };
 
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -151,7 +138,6 @@
     const shortLabels = {
       timer: '타이머',
       meals: '식단',
-      condition: '컨디션',
       emergency: '응급',
       memo: 'AI메모',
       report: '진료보고서',
@@ -208,7 +194,7 @@
       sidebarBanner.className = 'sidebar-role-card patient';
       roleAvatar.innerText = 'PT';
       roleTitle.innerText = '환자 모드 (당사자)';
-      roleDesc.innerText = '식후 타이머, 식단 분석, 컨디션 체크';
+      roleDesc.innerText = '식후 타이머, 식단 분석, 응급 가이드';
     } else if (role === 'caregiver') {
       sidebarBanner.className = 'sidebar-role-card caregiver';
       roleAvatar.innerText = 'CG';
@@ -258,8 +244,6 @@
       loadTimerHistory();
       loadMealAnalytics();
       syncPlannerCofactorFromTracker();
-    } else if (tabId === 'condition') {
-      loadConditionHistory();
     } else if (tabId === 'admin') {
       if (typeof loadAdminConsole === 'function') loadAdminConsole();
     } else if (tabId === 'system') {
@@ -293,10 +277,11 @@ function bootAppData(user) {
       _templateRowInitialized = true;
     }
     initTimerState();
-    loadLatestConditionStatus();
     loadTimerHistory();
-    loadConditionHistory();
     if (typeof loadMealAnalytics === 'function') loadMealAnalytics();
+    if (typeof initPwaPushUI === 'function') initPwaPushUI(user);
+  } else {
+    if (typeof initPwaPushUI === 'function') initPwaPushUI(user);
   }
   if (allowed.includes('developer')) {
     if (typeof loadAdminUsers === 'function') loadAdminUsers();
