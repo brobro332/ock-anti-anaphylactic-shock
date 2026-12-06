@@ -218,7 +218,7 @@
     }
 
     refreshPastMealModeUI();
-    if (!isTimerActive) renderStoppedTimer();
+    if (!isTimerActive || !activeTimerSnapshot) renderStoppedTimer();
     else calcTimer();
     updateMealBadge();
     if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
@@ -249,6 +249,14 @@
           isTimerActive = false;
           activeTimerSnapshot = null;
           localStorage.setItem('sentinel_timer_active', 'false');
+          const now = new Date();
+          const h = String(now.getHours()).padStart(2, '0');
+          const m = String(now.getMinutes()).padStart(2, '0');
+          const dateElNow = document.getElementById('mealDateInput');
+          const timeElNow = document.getElementById('mealTimeInput');
+          if (dateElNow && !savedDate) dateElNow.value = getOffsetDateStr(0);
+          if (timeElNow && !savedMeal) timeElNow.value = `${h}:${m}`;
+          syncMealDateQuickButtons();
           refreshPastMealModeUI();
           renderStoppedTimer();
         }
@@ -296,11 +304,11 @@
     const row = document.getElementById('timerMealRow');
     const badge = document.getElementById('timerMealInfo');
     if (!row || !badge) return;
-    if (!isTimerActive) {
+    const cfg = cfgOverride || activeTimerSnapshot;
+    if (!isTimerActive || !cfg) {
       row.style.display = 'none';
       return;
     }
-    const cfg = cfgOverride || (isPastOnlyFormState() && activeTimerSnapshot ? activeTimerSnapshot : getFormTimerConfig());
     row.style.display = 'flex';
     const tags = cfg.allergen_tags || [];
     const cofs = cfg.cofactor_tags || [];
@@ -311,7 +319,7 @@
 
   // Requirement #1: 활성 타이머 식단 인라인 수정
   function openActiveMealEdit() {
-    const src = (isPastOnlyFormState() && activeTimerSnapshot) ? activeTimerSnapshot : getFormTimerConfig();
+    const src = activeTimerSnapshot || getFormTimerConfig();
     const tags = src.allergen_tags || [];
     const cofs = src.cofactor_tags || [];
     document.getElementById('editActiveMealType').value = src.meal_type || '저녁';
@@ -411,22 +419,14 @@
     syncMealDateQuickButtons();
     showMealDateHint('');
     refreshPastMealModeUI();
-    if (!isPastOnlyFormState()) {
-      isTimerActive = true;
-      saveTimerToLocalStorage();
-    }
-    calcTimer();
+    updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
   }
 
   function onMealDateChange() {
     syncMealDateQuickButtons();
     showMealDateHint('');
     refreshPastMealModeUI();
-    if (!isPastOnlyFormState()) {
-      isTimerActive = true;
-      saveTimerToLocalStorage();
-    }
-    calcTimer();
+    updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
   }
 
   function onMealTimeChange() {
@@ -450,37 +450,22 @@
       showMealDateHint('');
     }
 
-    const pastOnly = refreshPastMealModeUI();
-    if (!pastOnly) {
-      isTimerActive = true;
-      saveTimerToLocalStorage();
-    }
-    calcTimer();
+    refreshPastMealModeUI();
+    updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
   }
 
   function onTimerFormChange() {
-    if (!isPastOnlyFormState()) {
-      saveTimerToLocalStorage();
-      updateMealBadge();
-    }
+    refreshPastMealModeUI();
   }
 
   function onAllergenChange() {
-    const pastOnly = refreshPastMealModeUI();
-    if (!pastOnly) {
-      saveTimerToLocalStorage();
-      updateMealBadge();
-    }
-    calcTimer();
+    refreshPastMealModeUI();
+    updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
   }
 
   function onCofactorChange() {
-    const pastOnly = refreshPastMealModeUI();
-    if (!pastOnly) {
-      saveTimerToLocalStorage();
-      updateMealBadge();
-    }
-    calcTimer();
+    refreshPastMealModeUI();
+    updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
     if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
   }
 
@@ -654,25 +639,20 @@
 
   function calcTimer() {
     if (!window.currentUser || !(window.currentUser.allowed_modes || []).includes("patient")) return;
-    const pastOnly = refreshPastMealModeUI();
+    refreshPastMealModeUI();
 
-    if (!isTimerActive) {
+    if (!isTimerActive || !activeTimerSnapshot || !activeTimerSnapshot.meal_time) {
       renderStoppedTimer();
       updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
       return;
     }
 
-    const cfg = (pastOnly && activeTimerSnapshot) ? activeTimerSnapshot : getFormTimerConfig();
-    if (!cfg || !cfg.meal_time) return;
-
+    const cfg = activeTimerSnapshot;
     const safeHours = FIXED_BASE_SAFE_HOURS;
     const cofs = cfg.cofactor_tags || [];
     const { algBuf, alcBuf, cofBuf, totalBuf } = computeTriggerBuffers(cfg.allergen_tags, cofs);
 
-    updateTriggerAlertBanner(
-      pastOnly ? getSelectedAllergens() : cfg.allergen_tags,
-      pastOnly ? getSelectedCofactors() : cofs
-    );
+    updateTriggerAlertBanner(getSelectedAllergens(), getSelectedCofactors());
 
     const now = new Date();
     const mealTime = parseMealDateTime(cfg.meal_date, cfg.meal_time);
