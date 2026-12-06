@@ -51,19 +51,20 @@
           heroBarEl.style.background = safePct >= 70 ? 'linear-gradient(90deg, #10b981, #059669)' : (safePct >= 40 ? 'linear-gradient(90deg, #f59e0b, #d97706)' : 'linear-gradient(90deg, #ef4444, #dc2626)');
         }
 
-        // 가장 잦은 주의 재료 배지
+        // 가장 잦은 주의 재료/음주 배지
         const algPairs = [
           ['밀가루', algCounts['밀가루'] || 0],
-          ['새우·갑각류', algCounts['새우'] || 0],
-          ['계란', algCounts['계란'] || 0]
+          ['새우·갑각류', (algCounts['새우'] || 0) + (algCounts['갑각류'] || 0)],
+          ['계란', algCounts['계란'] || 0],
+          ['알코올·음주', (algCounts['알코올'] || 0) + (algCounts['음주'] || 0)]
         ].filter(p => p[1] > 0).sort((a, b) => b[1] - a[1]);
         if (heroTopAlgEl) {
           if (algPairs.length) {
             heroTopAlgEl.className = 'pill pill-warning';
-            heroTopAlgEl.innerText = `잦은 주의 재료: ${algPairs[0][0]} ${algPairs[0][1]}회`;
+            heroTopAlgEl.innerText = `잦은 주의 요인: ${algPairs[0][0]} ${algPairs[0][1]}회`;
           } else {
             heroTopAlgEl.className = 'pill pill-neutral';
-            heroTopAlgEl.innerText = '주의 재료 기록 없음';
+            heroTopAlgEl.innerText = '주의 요인 기록 없음';
           }
         }
 
@@ -79,11 +80,12 @@
           detailPill.innerText = `총 ${total}끼 (안심 ${safe} · 주의 ${exposed}${corr.length ? ` · 과거연관 ${corr.length}` : ''})`;
         }
 
-        // 2. 상세 탭: 주의 재료별 먹은 횟수
+        // 2. 상세 탭: 주의 재료·음주별 횟수
         const algItems = [
           { label: '밀가루', count: algCounts['밀가루'] || 0, cls: 'warning' },
-          { label: '새우·갑각류', count: algCounts['새우'] || 0, cls: 'danger' },
+          { label: '새우·갑각류', count: (algCounts['새우'] || 0) + (algCounts['갑각류'] || 0), cls: 'danger' },
           { label: '계란', count: algCounts['계란'] || 0, cls: 'warning' },
+          { label: '알코올·음주', count: (algCounts['알코올'] || 0) + (algCounts['음주'] || 0), cls: 'alcohol' },
           { label: '안심 식사 (미포함)', count: safe, cls: 'safe' }
         ];
         const maxAlg = Math.max(1, ...algItems.map(i => i.count));
@@ -156,10 +158,10 @@
                   <span class="pill pill-danger">${Number(cm.effective_safe_hours).toFixed(1)}시간</span>
                 </div>
                 <div style="color:#64748b; font-size:0.74rem; margin-top:2px;">
-                  재료: ${escapeHtml((cm.allergen_tags || []).join(', '))} · 컨디션: ${escapeHtml((cm.cofactor_tags || []).join(', '))}
+                  식사일: ${escapeHtml(cm.meal_date || String(cm.recorded_at || '').slice(0, 10))} ${escapeHtml(cm.meal_time || '')} · 요인: ${escapeHtml((cm.allergen_tags || []).join(', ') || '없음')}${(cm.cofactor_tags || []).length ? ` · 컨디션: ${escapeHtml((cm.cofactor_tags || []).join(', '))}` : ''}
                 </div>
               </div>
-            `).join('') : '<div style="font-size:0.8rem; color:var(--safe); background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 10px; border-radius:7px;">컨디션 저하와 주의 재료가 동시에 겹친 식사 기록이 없습니다.</div>';
+            `).join('') : '<div style="font-size:0.8rem; color:var(--safe); background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 10px; border-radius:7px;">컨디션·음주와 주의 재료가 동시에 겹친 식사 기록이 없습니다.</div>';
 
             rpBox.innerHTML = summaryHtml + compListHtml;
           }
@@ -177,7 +179,7 @@
                   <strong>[${escapeHtml(c.meal_type)}] ${escapeHtml(c.meal_desc)}</strong>
                   <span class="pill pill-danger">${escapeHtml(c.reason)}</span>
                 </div>
-                <div style="color:#64748b; font-size:0.75rem; margin-top:2px;">기록: ${escapeHtml(String(c.recorded_at || '').slice(0, 16))} · 재료: ${(c.allergen_tags || []).join(', ') || '없음'}</div>
+                <div style="color:#64748b; font-size:0.75rem; margin-top:2px;">식사일: ${escapeHtml(c.meal_date || String(c.recorded_at || '').slice(0, 10))} ${escapeHtml(c.meal_time || '')} · 요인: ${(c.allergen_tags || []).join(', ') || '없음'}</div>
               </div>
             `).join('');
           }
@@ -264,7 +266,7 @@
     }
     const itemsHtml = day.meals.map(m => {
       const algPills = (m.allergen_tags || []).length
-        ? m.allergen_tags.map(t => `<span class="pill pill-danger" style="margin-left:3px;">${escapeHtml(t)}</span>`).join('')
+        ? m.allergen_tags.map(t => `<span class="pill ${(t === '알코올' || t === '음주') ? 'pill-alcohol' : 'pill-danger'}" style="margin-left:3px;">${escapeHtml(t)}</span>`).join('')
         : '<span class="pill pill-safe" style="margin-left:3px;">안전</span>';
       const cofTxt = (m.cofactor_tags || []).length ? ` · 컨디션(${m.cofactor_tags.join(', ')})` : '';
       return `
@@ -338,12 +340,14 @@
     const hasWheat = document.getElementById('planAlgWheat')?.classList.contains('active-warning');
     const hasShrimp = document.getElementById('planAlgShrimp')?.classList.contains('active-danger');
     const hasEgg = document.getElementById('planAlgEgg')?.classList.contains('active-warning');
+    const hasAlcohol = document.getElementById('planAlgAlcohol')?.classList.contains('active-danger');
     const hasAllergen = hasWheat || hasShrimp || hasEgg;
     const hasCof = !!document.getElementById('planCofactorChip')?.classList.contains('active');
 
     const algBuf = hasAllergen ? 1.0 : 0.0;
+    const alcBuf = hasAlcohol ? 1.0 : 0.0;
     const cofBuf = hasCof ? 0.5 : 0.0;
-    const effGap = baseHours + algBuf + cofBuf;
+    const effGap = baseHours + algBuf + alcBuf + cofBuf;
 
     const [exH, exM] = timeVal.split(':').map(Number);
     const exTotalMins = (exH || 0) * 60 + (exM || 0);
@@ -352,6 +356,7 @@
 
     const parts = [`기본 ${baseHours.toFixed(1)}h`];
     if (algBuf > 0) parts.push('주의 재료 +1.0h');
+    if (alcBuf > 0) parts.push('알코올 +1.0h');
     if (cofBuf > 0) parts.push('컨디션 +0.5h');
 
     const cutoffEl = document.getElementById('plannerCutoffTime');
@@ -367,6 +372,7 @@
       if (hasWheat) tips.push('<strong>밀가루 숨은 성분:</strong> 튀김옷·돈까스, 어묵, 카레/짜장 루, 일부 간장·소스류에도 들어갈 수 있어요.');
       if (hasShrimp) tips.push('<strong>새우·갑각류 숨은 성분:</strong> 김치 새우젓, 해물 육수, 게맛살·어묵, 굴소스를 확인하세요.');
       if (hasEgg) tips.push('<strong>계란 숨은 성분:</strong> 마요네즈·소스, 튀김 반죽, 빵·생면류에 들어갈 수 있어요.');
+      if (hasAlcohol) tips.push('<strong>알코올(음주) 주의:</strong> 음주는 위장관 점막 투과성을 높여 FDEIA 반응 임계값을 크게 낮춥니다. 알레르겐 음식과 함께 섭취한 경우 특히 위험합니다.');
       if (hasCof) tips.push('<strong>컨디션 저하 중:</strong> 평소 괜찮던 소량에도 반응할 수 있으니 시간 간격을 꼭 지켜주세요.');
       if (tips.length) {
         tipsBox.style.display = 'block';

@@ -302,24 +302,27 @@
 
         <!-- Inline Active Meal Editor (Requirement #1) -->
         <div id="activeMealEditPanel" class="inline-edit-panel" style="display: none;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 4px;">
             <strong style="font-size: 0.86rem; color: var(--primary);">현재 진행 중인 타이머 식단 정보 수정</strong>
             <span style="font-size: 0.76rem; color: var(--text-muted);">새 이력을 중복 생성하지 않고 현재 타이머와 연결된 식단 기록만 수정합니다.</span>
           </div>
           <div class="grid-2" style="gap: 10px; margin-bottom: 10px;">
-            <div style="display: flex; gap: 8px;">
-              <select id="editActiveMealType" style="width: 115px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <select id="editActiveMealType" style="width: 100px;">
                 <option value="아침">아침</option>
                 <option value="점심">점심</option>
                 <option value="저녁">저녁</option>
                 <option value="간식/야식">간식/야식</option>
               </select>
-              <input type="text" id="editActiveMealDesc" placeholder="섭취한 식단 메뉴를 입력하세요">
+              <input type="text" id="editActiveMealDesc" placeholder="섭취한 식단 메뉴를 입력하세요" style="flex: 1; min-width: 140px;">
             </div>
-            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input type="date" id="editActiveMealDate" style="width: 140px; padding: 5px 7px; font-size: 0.82rem;">
+              <input type="time" id="editActiveMealTime" style="width: 112px; padding: 5px 7px; font-size: 0.82rem;">
               <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveAlgWheat" style="margin-right: 4px;">밀가루</label>
               <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveAlgShrimp" style="margin-right: 4px;">새우/갑각류</label>
               <label style="margin: 0; font-weight: 600; cursor: pointer;"><input type="checkbox" id="editActiveAlgEgg" style="margin-right: 4px;">계란</label>
+              <label style="margin: 0; font-weight: 600; cursor: pointer; color: #5b21b6;"><input type="checkbox" id="editActiveAlgAlcohol" style="margin-right: 4px;">알코올</label>
             </div>
           </div>
           <div style="display: flex; gap: 8px; justify-content: flex-end;">
@@ -329,7 +332,7 @@
         </div>
 
         <div id="allergenAlert" style="display: none; background: #fff1f2; border-left: 4px solid var(--danger); padding: 9px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 0.84rem; color: #9f1239;">
-          <strong>[주의] 고위험 알레르겐 감지:</strong> 밀가루/갑각류/계란 섭취 시 안전 시간이 자동으로 1시간 연장됩니다.
+          <strong>[주의] 고위험 알레르겐/음주 감지:</strong> 밀가루·갑각류·계란(+1시간) 및 알코올(+1시간 별도) 섭취 시 안전 시간이 자동 연장됩니다.
         </div>
 
         <div class="grid-2">
@@ -341,29 +344,38 @@
                 <span class="badge-opt">선택</span>
               </label>
               <div style="display: flex; gap: 8px;">
-                <select id="mealTypeSelect" style="width: 115px;" onchange="saveTimerToLocalStorage(); updateMealBadge();">
+                <select id="mealTypeSelect" style="width: 115px;" onchange="onTimerFormChange()">
                   <option value="아침">아침</option>
                   <option value="점심">점심</option>
                   <option value="저녁" selected>저녁</option>
                   <option value="간식/야식">간식/야식</option>
                 </select>
-                <input type="text" id="mealDescInput" placeholder="예: 치킨버거 세트, 감자튀김" onchange="saveTimerToLocalStorage(); updateMealBadge();">
+                <input type="text" id="mealDescInput" placeholder="예: 치킨버거 세트, 감자튀김" onchange="onTimerFormChange()">
               </div>
             </div>
 
             <div class="form-group">
               <label>
-                <span>식사 종료 시각</span>
+                <span>식사 날짜 및 종료 시각</span>
                 <span class="badge-req">필수</span>
               </label>
-              <div style="display: flex; gap: 8px;">
-                <input type="time" id="mealTimeInput" value="20:00" onchange="onMealTimeChange()">
-                <button type="button" class="btn" style="padding: 8px 12px;" onclick="setNowMeal()">방금 식사함</button>
+              <div class="meal-datetime-row">
+                <div class="meal-date-quick">
+                  <button type="button" id="btnMealDateToday" class="meal-date-btn active" onclick="setMealDateQuick(0)">오늘</button>
+                  <button type="button" id="btnMealDateYesterday" class="meal-date-btn" onclick="setMealDateQuick(-1)">어제</button>
+                </div>
+                <input type="date" id="mealDateInput" style="width: 140px; flex-shrink: 0;" onchange="onMealDateChange()">
+                <input type="time" id="mealTimeInput" value="20:00" style="width: 115px; flex-shrink: 0;" onchange="onMealTimeChange()">
+                <button type="button" class="btn" style="padding: 8px 12px; flex-shrink: 0;" onclick="setNowMeal()">방금 식사함</button>
+              </div>
+              <div id="mealDateAutoHint" class="meal-date-hint info" style="display: none;"></div>
+              <div id="pastMealModeNotice" class="meal-date-hint past-mode" style="display: none;">
+                <strong>과거 식단 기록 모드:</strong> 저장 시 이력에만 추가되며 현재 진행 중인 식후 타이머는 그대로 유지됩니다.
               </div>
             </div>
           </div>
 
-          <!-- Right: 안전시간 슬라이더 및 알레르겐 -->
+          <!-- Right: 안전시간 슬라이더 및 알레르겐/음주 -->
           <div>
             <div class="form-group">
               <label>
@@ -378,21 +390,22 @@
 
             <div class="form-group">
               <label>
-                <span>섭취 음식 내 주요 알레르겐</span>
-                <span class="badge-opt">선택 (체크 시 +1.0h)</span>
+                <span>섭취 음식 내 주의 요인 (알레르겐 · 음주)</span>
+                <span class="badge-opt">선택 (알레르겐 +1h · 알코올 +1h)</span>
               </label>
               <div class="allergen-chip-grid">
                 <label class="allergen-check-chip"><input type="checkbox" id="algWheat" onchange="onAllergenChange()"><span>밀가루 (주의)</span></label>
                 <label class="allergen-check-chip"><input type="checkbox" id="algShrimp" onchange="onAllergenChange()"><span>새우/갑각류 (위험)</span></label>
                 <label class="allergen-check-chip"><input type="checkbox" id="algEgg" onchange="onAllergenChange()"><span>계란 (주의)</span></label>
+                <label class="allergen-check-chip allergen-chip-alcohol"><input type="checkbox" id="algAlcohol" onchange="onAllergenChange()"><span>알코올/음주 (+1h)</span></label>
               </div>
             </div>
           </div>
         </div>
 
         <div class="timer-action-row">
-          <button class="btn timer-primary-cta" onclick="startTimerManual()">타이머 가동 및 이력 저장</button>
-          <button class="btn btn-outline timer-secondary-cta" onclick="updateCurrentTimerOnly()">현재 식단/설정만 반영</button>
+          <button id="btnStartTimerPrimary" class="btn timer-primary-cta" onclick="startTimerManual()">타이머 가동 및 이력 저장</button>
+          <button id="btnUpdateTimerOnly" class="btn btn-outline timer-secondary-cta" onclick="updateCurrentTimerOnly()">현재 식단/설정만 반영</button>
           <button class="btn btn-danger timer-secondary-cta" onclick="resetTimerScreenOnly()">정지/초기화</button>
         </div>
 
@@ -410,11 +423,11 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>기록일</th>
+                  <th>식사일</th>
                   <th>끼니 / 식단 메뉴</th>
                   <th>식사 시각</th>
                   <th>안전 시간</th>
-                  <th>알레르겐</th>
+                  <th>알레르겐 · 음주</th>
                   <th>관리</th>
                 </tr>
               </thead>
@@ -508,6 +521,7 @@
                 <button type="button" class="chip-btn" id="planAlgWheat" onclick="togglePlannerChip(this, 'active-warning')">밀가루 (+1시간)</button>
                 <button type="button" class="chip-btn" id="planAlgShrimp" onclick="togglePlannerChip(this, 'active-danger')">새우·갑각류 (+1시간)</button>
                 <button type="button" class="chip-btn" id="planAlgEgg" onclick="togglePlannerChip(this, 'active-warning')">계란 (+1시간)</button>
+                <button type="button" class="chip-btn" id="planAlgAlcohol" onclick="togglePlannerChip(this, 'active-danger')">알코올·음주 (+1시간)</button>
                 <button type="button" class="chip-btn" id="planCofactorChip" onclick="togglePlannerChip(this, 'active')">컨디션 저하 (+30분)</button>
               </div>
             </div>
@@ -593,11 +607,11 @@
           <div class="card">
             <h2>
               <div class="card-title-left">
-                <span>컨디션 저하 + 주의 재료가 겹친 식사</span>
+                <span>컨디션·음주 + 주의 재료가 겹친 식사</span>
                 <span class="has-tooltip">
                   <span class="tooltip-icon">?</span>
                   <span class="tooltip-content">
-                    감기·생리·진통제·고피로 상태에서 밀가루·새우·계란을 먹은 기록입니다. 이런 날은 평소보다 반응 위험이 커져 안전 시간을 더 확보해야 합니다.
+                    감기·생리·진통제·고피로·알코올(음주) 상태에서 밀가루·새우·계란을 함께 섭취했거나 음주와 컨디션 저하가 겹친 기록입니다. 이런 날은 평소보다 반응 위험이 커져 안전 시간을 더 확보해야 합니다.
                   </span>
                 </span>
               </div>
@@ -912,6 +926,7 @@
                   <button type="button" class="chip-btn" data-val="감기/발열" onclick="toggleTplChip(this, 'active-warning')">감기/발열</button>
                   <button type="button" class="chip-btn" data-val="생리 주기" onclick="toggleTplChip(this, 'active-warning')">생리</button>
                   <button type="button" class="chip-btn" data-val="NSAIDs 복용" onclick="toggleTplChip(this, 'active-danger')">진통제(NSAIDs)</button>
+                  <button type="button" class="chip-btn" data-val="알코올(음주)" onclick="toggleTplChip(this, 'active-danger')">알코올(음주)</button>
                   <button type="button" class="chip-btn" data-val="피로/수면부족" onclick="toggleTplChip(this, 'active')">피로/수면부족</button>
                 </div>
               </div>

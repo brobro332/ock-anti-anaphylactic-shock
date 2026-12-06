@@ -63,6 +63,9 @@ class TestFastApiWebServer(unittest.TestCase):
             "adminSessionsPagination",
             "sysEpValPagination",
             "backupsPagination",
+            "mealDateInput",
+            "algAlcohol",
+            "planAlgAlcohol",
         ):
             self.assertIn(pg_id, r_get.text)
         self.assertEqual(r_get.headers.get("x-content-type-options"), "nosniff")
@@ -177,14 +180,15 @@ class TestFastApiWebServer(unittest.TestCase):
             "deleted",
         )
 
-        # Timer & Meal CRUD
+        # Timer & Meal CRUD (including meal_date, alcohol buffer, and past-meal logging preserving active timer)
         hist_id = self.client.post(
             "/api/timer/history",
             json={
-                "meal_time": "19:30",
+                "meal_date": "2026-12-06",
+                "meal_time": "11:00",
                 "safe_hours": 4.0,
                 "allergen_tags": ["밀가루"],
-                "meal_type": "저녁",
+                "meal_type": "아침",
                 "meal_desc": "치킨버거",
                 "zone": "DANGER",
             },
@@ -195,10 +199,11 @@ class TestFastApiWebServer(unittest.TestCase):
             self.client.post(
                 "/api/timer/active",
                 json={
-                    "meal_time": "19:30",
+                    "meal_date": "2026-12-06",
+                    "meal_time": "11:00",
                     "safe_hours": 4.0,
                     "allergen_tags": ["밀가루", "계란"],
-                    "meal_type": "저녁",
+                    "meal_type": "아침",
                     "meal_desc": "치킨버거 세트",
                     "sync_history": True,
                 },
@@ -206,16 +211,44 @@ class TestFastApiWebServer(unittest.TestCase):
             ).status_code,
             200,
         )
-        self.assertEqual(self.client.get("/api/timer/active").json()["meal_desc"], "치킨버거 세트")
+        # 어제 식사 + 알코올을 과거 이력 단독 기록(link_active_timer=False) -> 활성 타이머 유지 검증
+        yest_id = self.client.post(
+            "/api/timer/history",
+            json={
+                "meal_date": "2026-12-05",
+                "meal_time": "22:50",
+                "safe_hours": 4.0,
+                "allergen_tags": ["밀가루", "알코올"],
+                "meal_type": "저녁",
+                "meal_desc": "카라이라멘 + 맥주",
+                "zone": "SAFE",
+                "link_active_timer": False,
+            },
+            headers=self.csrf_headers,
+        ).json()["id"]
+
+        active_after = self.client.get("/api/timer/active").json()
+        self.assertEqual(active_after["meal_desc"], "치킨버거 세트")
+        self.assertEqual(active_after["meal_date"], "2026-12-06")
+
+        hist_rows = self.client.get("/api/timer/history?limit=10").json()
+        yest_row = next(r for r in hist_rows if r["id"] == yest_id)
+        self.assertEqual(yest_row["meal_date"], "2026-12-05")
+        self.assertEqual(yest_row["allergen_buffer_hours"], 1.0)
+        self.assertEqual(yest_row["alcohol_buffer_hours"], 1.0)
+        self.assertEqual(yest_row["effective_safe_hours"], 6.0)
+
         self.assertEqual(
             self.client.post(
                 "/api/timer/history/update",
-                json={"id": hist_id, "meal_desc": "수정된 메뉴"},
+                json={"id": hist_id, "meal_date": "2026-12-06", "meal_desc": "수정된 메뉴", "allergen_tags": ["알코올"]},
                 headers=self.csrf_headers,
             ).json()["status"],
             "updated",
         )
-        self.assertEqual(self.client.get("/api/meals/analytics").json()["total_meals"], 1)
+        analytics = self.client.get("/api/meals/analytics").json()
+        self.assertEqual(analytics["total_meals"], 2)
+        self.assertEqual(analytics["allergen_counts"]["알코올"], 2)
         self.assertEqual(
             self.client.post("/api/timer/reset", json={}, headers=self.csrf_headers).json()["status"],
             "reset_success",
@@ -223,6 +256,12 @@ class TestFastApiWebServer(unittest.TestCase):
         self.assertEqual(
             self.client.post(
                 "/api/timer/history/delete", json={"id": hist_id}, headers=self.csrf_headers
+            ).json()["status"],
+            "deleted",
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/timer/history/delete", json={"id": yest_id}, headers=self.csrf_headers
             ).json()["status"],
             "deleted",
         )

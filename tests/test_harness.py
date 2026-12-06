@@ -369,9 +369,10 @@ class TestAnaphylaxisHarness(unittest.TestCase):
 
     def test_meal_analytics_14d_trend_menus_and_insights(self):
         """14일 식단 안전 추이, 안전/주의 메뉴 분류 및 맞춤 인사이트 집계 검증"""
-        self.storage.log_timer_history("12:30", 4.0, ["밀가루"], meal_type="점심", meal_desc="치킨버거", cofactor_tags=["감기"])
-        self.storage.log_timer_history("18:30", 4.0, [], meal_type="저녁", meal_desc="된장찌개", cofactor_tags=[])
-        self.storage.log_timer_history("08:30", 4.0, [], meal_type="아침", meal_desc="사과와 밥", cofactor_tags=[])
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        self.storage.log_timer_history("08:30", 4.0, ["밀가루"], meal_type="아침", meal_desc="치킨버거", cofactor_tags=["감기"], meal_date=today_str)
+        self.storage.log_timer_history("12:30", 4.0, [], meal_type="점심", meal_desc="된장찌개", cofactor_tags=[], meal_date=today_str)
+        self.storage.log_timer_history("18:30", 4.0, [], meal_type="저녁", meal_desc="사과와 밥", cofactor_tags=[], meal_date=today_str)
 
         analytics = self.storage.get_meal_analytics(episodes=[])
         self.assertEqual(len(analytics["daily_trend_14d"]), 14)
@@ -387,6 +388,117 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertEqual(today_entry["total_count"], 3)
         self.assertEqual(today_entry["compound_count"], 1)
         self.assertEqual(today_entry["status"], "danger")
+
+    def test_meal_date_migration_past_logging_and_alcohol_buffers(self):
+        """어제 식사 자동 보정 마이그레이션, 과거 식단 단독 기록(활성 타이머 유지), 알코올 별도 +1h 가산 검증"""
+        import sqlite3
+        from src.harness.models import now_kst
+
+        # 1. SafetyTimerCalculator: 알코올 단독(+1h) 및 밀가루+알코올(+2h) 검증
+        now = datetime(2026, 12, 6, 11, 30, 0)
+        meal_dt = datetime(2026, 12, 6, 7, 0, 0)
+        res_alc_only = SafetyTimerCalculator.calculate_status(meal_dt, now, safe_hours=4.0, allergen_tags=["알코올"])
+        self.assertEqual(res_alc_only["allergen_buffer_hours"], 0.0)
+        self.assertEqual(res_alc_only["alcohol_buffer_hours"], 1.0)
+        self.assertEqual(res_alc_only["effective_safe_hours"], 5.0)
+
+        res_both = SafetyTimerCalculator.calculate_status(
+            meal_dt, now, safe_hours=4.0, allergen_tags=["밀가루", "알코올"], has_cofactors=True
+        )
+        self.assertEqual(res_both["allergen_buffer_hours"], 1.0)
+        self.assertEqual(res_both["alcohol_buffer_hours"], 1.0)
+        self.assertEqual(res_both["cofactor_buffer_hours"], 0.5)
+        self.assertEqual(res_both["effective_safe_hours"], 6.5)
+
+        # 2. 오늘 활성 타이머 유지 + 어제 저녁 과거 식사 단독 기록 + 14일 달력 분리 집계
+        today_dt = now_kst().date()
+        today_str = today_dt.strftime("%Y-%m-%d")
+        yest_str = (today_dt - timedelta(days=1)).strftime("%Y-%m-%d")
+
+        self.storage.save_active_timer("11:00", 4.0, [], meal_type="아침", meal_desc="미역국", meal_date=today_str)
+        h_today = self.storage.log_timer_history(
+            "11:00", 4.0, [], meal_type="아침", meal_desc="미역국", meal_date=today_str, link_active_timer=True
+        )
+        # 어제 저녁(밀가루 + 계란 + 알코올 = 4.0 + 1.0 + 1.0 = 6.0h) 과거 단독 기록
+        h_yest = self.storage.log_timer_history(
+            "22:50", 4.0, ["밀가루", "계란", "알코올"],
+            meal_type="저녁", meal_desc="카라이라멘 + 맥주",
+            meal_date=yest_str, cofactor_tags=[], link_active_timer=False
+        )
+
+        # 활성 타이머는 오늘 아침(미역국) 및 current_history_id=h_today를 그대로 유지해야 함
+        act = self.storage.get_active_timer()
+        self.assertEqual(act["meal_desc"], "미역국")
+        self.assertEqual(act["meal_date"], today_str)
+        self.assertEqual(act["current_history_id"], h_today)
+
+        # 이력은 실제 식사 일시 내림차순: 오늘 11:00 -> 어제 22:50
+        logs = self.storage.get_timer_history()
+        self.assertEqual(len(logs), 2)
+        self.assertEqual(logs[0]["id"], h_today)
+        self.assertEqual(logs[1]["id"], h_yest)
+        self.assertEqual(logs[1]["meal_date"], yest_str)
+        self.assertEqual(logs[1]["allergen_buffer_hours"], 1.0)
+        self.assertEqual(logs[1]["alcohol_buffer_hours"], 1.0)
+        self.assertEqual(logs[1]["effective_safe_hours"], 6.0)
+
+        # 14일 달력에서 오늘(안전)과 어제(밀가루+알코올 복합위험)가 정확히 분리 집계되어야 함
+        analytics = self.storage.get_meal_analytics(episodes=[])
+        self.assertEqual(analytics["allergen_counts"]["알코올"], 1)
+        self.assertEqual(analytics["streak_safe_meals"], 1)
+        self.assertEqual(analytics["risk_patterns"]["compound_risk_count"], 1)
+        yest_tile = next(d for d in analytics["daily_trend_14d"] if d["date"] == yest_str)
+        today_tile = next(d for d in analytics["daily_trend_14d"] if d["date"] == today_str)
+        self.assertEqual(yest_tile["total_count"], 1)
+        self.assertEqual(yest_tile["status"], "danger")
+        self.assertEqual(today_tile["total_count"], 1)
+        self.assertEqual(today_tile["status"], "safe")
+
+        # 3. 기존 DB 마이그레이션 검증: 12-06 11:01에 기록된 22:50 카라이라멘 -> meal_date='2026-12-05' 자동 보정
+        mig_db = "data/test_meal_date_mig.db"
+        if os.path.exists(mig_db):
+            os.remove(mig_db)
+        try:
+            conn = sqlite3.connect(mig_db)
+            conn.execute("""
+            CREATE TABLE timer_history_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_time TEXT NOT NULL,
+                safe_hours REAL DEFAULT 4.0,
+                allergen_buffer_hours REAL DEFAULT 0.0,
+                cofactor_buffer_hours REAL DEFAULT 0.0,
+                cofactor_tags TEXT DEFAULT '[]',
+                effective_safe_hours REAL,
+                allergen_tags TEXT,
+                meal_type TEXT DEFAULT '식사',
+                meal_desc TEXT DEFAULT '',
+                zone_recorded TEXT,
+                message TEXT,
+                recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            """)
+            conn.execute(
+                "INSERT INTO timer_history_logs (meal_time, safe_hours, allergen_buffer_hours, effective_safe_hours, allergen_tags, meal_type, meal_desc, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ("22:50", 4.0, 1.0, 5.0, '["밀가루", "계란"]', "저녁", "카라이라멘", "2026-12-06 11:01:00")
+            )
+            conn.execute(
+                "INSERT INTO timer_history_logs (meal_time, safe_hours, allergen_buffer_hours, effective_safe_hours, allergen_tags, meal_type, meal_desc, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ("11:00", 4.0, 0.0, 4.0, '[]', "아침", "미역국", "2026-12-06 11:02:00")
+            )
+            conn.execute("PRAGMA user_version = 1;")
+            conn.commit()
+            conn.close()
+
+            migrated = StorageManager(db_path=mig_db, backup_dir=self.test_backup)
+            m_logs = migrated.get_timer_history()
+            ramen = next(l for l in m_logs if l["meal_desc"] == "카라이라멘")
+            soup = next(l for l in m_logs if l["meal_desc"] == "미역국")
+            self.assertEqual(ramen["meal_date"], "2026-12-05")
+            self.assertEqual(soup["meal_date"], "2026-12-06")
+            self.assertEqual(ramen["alcohol_buffer_hours"], 0.0)
+        finally:
+            if os.path.exists(mig_db):
+                os.remove(mig_db)
 
     def test_template_memo_converter_flexible_and_roundtrip_parse(self):
         """비엄격 간편 템플릿 변환 및 HistParser / ClinicalValidator 라운드트립 검증"""

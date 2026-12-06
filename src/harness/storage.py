@@ -157,9 +157,11 @@ class StorageManager:
             cur.execute("""
             CREATE TABLE IF NOT EXISTS active_timer_state (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
+                meal_date TEXT,
                 meal_time TEXT NOT NULL,
                 safe_hours REAL DEFAULT 4.0,
                 allergen_buffer_hours REAL DEFAULT 0.0,
+                alcohol_buffer_hours REAL DEFAULT 0.0,
                 cofactor_buffer_hours REAL DEFAULT 0.0,
                 cofactor_tags TEXT DEFAULT '[]',
                 effective_safe_hours REAL DEFAULT 4.0,
@@ -176,9 +178,11 @@ class StorageManager:
             cur.execute("""
             CREATE TABLE IF NOT EXISTS timer_history_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_date TEXT,
                 meal_time TEXT NOT NULL,
                 safe_hours REAL DEFAULT 4.0,
                 allergen_buffer_hours REAL DEFAULT 0.0,
+                alcohol_buffer_hours REAL DEFAULT 0.0,
                 cofactor_buffer_hours REAL DEFAULT 0.0,
                 cofactor_tags TEXT DEFAULT '[]',
                 effective_safe_hours REAL,
@@ -194,9 +198,11 @@ class StorageManager:
             # 기존 DB 호환용 마이그레이션 (컬럼이 없을 경우 추가)
             for tbl in ["active_timer_state", "timer_history_logs"]:
                 for col in [
+                    ("meal_date", "TEXT"),
                     ("meal_type", "TEXT DEFAULT '식사'"),
                     ("meal_desc", "TEXT DEFAULT ''"),
                     ("allergen_buffer_hours", "REAL DEFAULT 0.0"),
+                    ("alcohol_buffer_hours", "REAL DEFAULT 0.0"),
                     ("cofactor_buffer_hours", "REAL DEFAULT 0.0"),
                     ("cofactor_tags", "TEXT DEFAULT '[]'"),
                     ("effective_safe_hours", "REAL")
@@ -210,20 +216,43 @@ class StorageManager:
             except sqlite3.OperationalError:
                 pass
 
-            # 기존 행 중 effective_safe_hours가 비어 있는 레코드 자동 보정 (기존 데이터 무손실 유지)
+            # 기존 행 중 effective_safe_hours 또는 alcohol_buffer_hours가 비어 있는 레코드 자동 보정 (기존 데이터 무손실 유지)
             for tbl in ["active_timer_state", "timer_history_logs"]:
-                cur.execute(f"SELECT id, safe_hours, allergen_tags, cofactor_tags FROM {tbl} WHERE effective_safe_hours IS NULL")
+                cur.execute(f"SELECT id, safe_hours, allergen_tags, cofactor_tags FROM {tbl} WHERE effective_safe_hours IS NULL OR alcohol_buffer_hours IS NULL")
                 pending_rows = cur.fetchall()
                 for pr in pending_rows:
                     p_algs = json.loads(pr["allergen_tags"]) if pr["allergen_tags"] else []
                     p_cofs = json.loads(pr["cofactor_tags"]) if pr["cofactor_tags"] else []
-                    alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                    alg_buf, alc_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
                         float(pr["safe_hours"] or 4.0), p_algs, p_cofs
                     )
                     cur.execute(
-                        f"UPDATE {tbl} SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, effective_safe_hours = ? WHERE id = ?",
-                        (alg_buf, cof_buf, eff_hrs, pr["id"])
+                        f"UPDATE {tbl} SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, effective_safe_hours = ? WHERE id = ?",
+                        (alg_buf, alc_buf, cof_buf, eff_hrs, pr["id"])
                     )
+
+            # 기존 행 중 meal_date가 비어 있는 레코드 자동 보정
+            # (기록 시각보다 식사 시각이 10분 이상 늦은 경우 전날 식사로 자동 보정: 예 12-06 11:01 기록 + 22:50 식사 -> 12-05)
+            cur.execute("SELECT id, meal_time, recorded_at FROM timer_history_logs WHERE meal_date IS NULL OR TRIM(meal_date) = ''")
+            pending_date_rows = cur.fetchall()
+            for pdr in pending_date_rows:
+                rec_dt = self._parse_timestamp(pdr["recorded_at"]) or now_kst()
+                inferred_date = self._resolve_meal_date(pdr["meal_time"], None, reference_dt=rec_dt)
+                cur.execute("UPDATE timer_history_logs SET meal_date = ? WHERE id = ?", (inferred_date, pdr["id"]))
+
+            cur.execute("SELECT id, meal_time, current_history_id, updated_at FROM active_timer_state WHERE meal_date IS NULL OR TRIM(meal_date) = ''")
+            pending_active_dates = cur.fetchall()
+            for pad in pending_active_dates:
+                inferred_date = None
+                if pad["current_history_id"]:
+                    cur.execute("SELECT meal_date FROM timer_history_logs WHERE id = ?", (pad["current_history_id"],))
+                    linked = cur.fetchone()
+                    if linked and linked["meal_date"]:
+                        inferred_date = linked["meal_date"]
+                if not inferred_date:
+                    ref_dt = self._parse_timestamp(pad["updated_at"]) or now_kst()
+                    inferred_date = self._resolve_meal_date(pad["meal_time"], None, reference_dt=ref_dt)
+                cur.execute("UPDATE active_timer_state SET meal_date = ? WHERE id = ?", (inferred_date, pad["id"]))
 
             # 1회성 마이그레이션 (user_version < 1): 기존 식단/활성 타이머에 일일 컨디션 트래커 보조인자 가산 보정
             cur.execute("PRAGMA user_version;")
@@ -271,14 +300,14 @@ class StorageManager:
 
                         if matched_cofs:
                             p_algs = json.loads(tr["allergen_tags"]) if tr["allergen_tags"] else []
-                            alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                            alg_buf, alc_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
                                 float(tr["safe_hours"] or 4.0), p_algs, matched_cofs
                             )
                             cur.execute(
                                 """UPDATE timer_history_logs
-                                   SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                                   SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
                                    WHERE id = ?""",
-                                (alg_buf, cof_buf, json.dumps(matched_cofs, ensure_ascii=False), eff_hrs, tr["id"])
+                                (alg_buf, alc_buf, cof_buf, json.dumps(matched_cofs, ensure_ascii=False), eff_hrs, tr["id"])
                             )
 
                     # 활성 타이머 및 연결된 최신 이력 동기화
@@ -288,24 +317,27 @@ class StorageManager:
                         act = cur.fetchone()
                         if act and act["is_active"]:
                             a_algs = json.loads(act["allergen_tags"]) if act["allergen_tags"] else []
-                            alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                            alg_buf, alc_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
                                 float(act["safe_hours"] or 4.0), a_algs, latest_cofs
                             )
                             cofs_json = json.dumps(latest_cofs, ensure_ascii=False)
                             cur.execute(
                                 """UPDATE active_timer_state
-                                   SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                                   SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
                                    WHERE id = 1""",
-                                (alg_buf, cof_buf, cofs_json, eff_hrs)
+                                (alg_buf, alc_buf, cof_buf, cofs_json, eff_hrs)
                             )
                             if act["current_history_id"]:
                                 cur.execute(
                                     """UPDATE timer_history_logs
-                                       SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                                       SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
                                        WHERE id = ?""",
-                                    (alg_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"])
+                                    (alg_buf, alc_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"])
                                 )
                 cur.execute("PRAGMA user_version = 1;")
+
+            if user_ver < 2:
+                cur.execute("PRAGMA user_version = 2;")
 
             conn.commit()
 
@@ -547,22 +579,22 @@ class StorageManager:
             act = cur.fetchone()
             if act and act["is_active"]:
                 a_algs = json.loads(act["allergen_tags"]) if act["allergen_tags"] else []
-                alg_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
+                alg_buf, alc_buf, cof_buf, eff_hrs = self._compute_timer_buffers(
                     float(act["safe_hours"] or 4.0), a_algs, new_cofs
                 )
                 cofs_json = json.dumps(new_cofs, ensure_ascii=False)
                 cur.execute("""
                 UPDATE active_timer_state
-                SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
+                SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = 1
-                """, (alg_buf, cof_buf, cofs_json, eff_hrs))
+                """, (alg_buf, alc_buf, cof_buf, cofs_json, eff_hrs))
                 if act["current_history_id"]:
                     cur.execute("""
                     UPDATE timer_history_logs
-                    SET allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
+                    SET allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?
                     WHERE id = ?
-                    """, (alg_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"]))
+                    """, (alg_buf, alc_buf, cof_buf, cofs_json, eff_hrs, act["current_history_id"]))
 
             conn.commit()
 
@@ -662,6 +694,7 @@ class StorageManager:
 
     # ------------------ 타이머 지속성 및 히스토리 메서드 ------------------
     HIGH_RISK_ALLERGENS = {"밀가루", "새우", "갑각류", "계란"}
+    ALCOHOL_TAGS = {"알코올", "음주"}
 
     @staticmethod
     def _parse_timestamp(ts_str: Optional[str]) -> Optional[datetime]:
@@ -678,6 +711,54 @@ class StorageManager:
             except Exception:
                 continue
         return None
+
+    @staticmethod
+    def _parse_hhmm(time_str: Optional[str]):
+        if not time_str:
+            return None
+        s = str(time_str).strip()
+        parts = s.split(":")
+        if len(parts) < 2:
+            return None
+        try:
+            h = int(parts[0])
+            m = int(parts[1])
+            if 0 <= h <= 23 and 0 <= m <= 59:
+                return h, m
+        except ValueError:
+            pass
+        return None
+
+    @classmethod
+    def _resolve_meal_date(
+        cls,
+        meal_time: Optional[str],
+        meal_date: Optional[str] = None,
+        reference_dt: Optional[datetime] = None,
+    ) -> str:
+        """
+        Resolves the meal date (YYYY-MM-DD).
+        - If explicit valid YYYY-MM-DD is provided, uses it.
+        - Otherwise uses reference_dt (default now_kst()), shifting to previous day when
+          meal_time is more than 10 minutes ahead of reference_dt's clock time
+          (e.g., recording yesterday's 22:50 dinner at 11:01 the next morning).
+        """
+        if meal_date:
+            s = str(meal_date).strip()[:10]
+            try:
+                datetime.strptime(s, "%Y-%m-%d")
+                return s
+            except ValueError:
+                pass
+
+        ref = reference_dt or now_kst()
+        hm = cls._parse_hhmm(meal_time)
+        if hm is not None:
+            h, m = hm
+            same_day_dt = ref.replace(hour=h, minute=m, second=0, microsecond=0)
+            if same_day_dt > ref + timedelta(minutes=10):
+                return (ref - timedelta(days=1)).strftime("%Y-%m-%d")
+        return ref.strftime("%Y-%m-%d")
 
     @staticmethod
     def _extract_cofactor_tags_from_condition(
@@ -704,13 +785,14 @@ class StorageManager:
         allergen_tags: Optional[List[str]] = None,
         cofactor_tags: Optional[List[str]] = None
     ):
-        """Computes (allergen_buffer_hours, cofactor_buffer_hours, effective_safe_hours)."""
+        """Computes (allergen_buffer_hours, alcohol_buffer_hours, cofactor_buffer_hours, effective_safe_hours)."""
         algs = allergen_tags or []
         cofs = cofactor_tags or []
         alg_buf = 1.0 if any(a in cls.HIGH_RISK_ALLERGENS for a in algs) else 0.0
+        alc_buf = 1.0 if any(a in cls.ALCOHOL_TAGS for a in algs) else 0.0
         cof_buf = 0.5 if len(cofs) > 0 else 0.0
-        eff = round(float(safe_hours) + alg_buf + cof_buf, 2)
-        return alg_buf, cof_buf, eff
+        eff = round(float(safe_hours) + alg_buf + alc_buf + cof_buf, 2)
+        return alg_buf, alc_buf, cof_buf, eff
 
     def _get_latest_cofactor_tags(self) -> List[str]:
         """Reads active cofactor tags from the latest daily condition tracker status."""
@@ -731,10 +813,12 @@ class StorageManager:
         meal_desc: str = "",
         is_active: bool = True,
         current_history_id: Optional[int] = None,
-        cofactor_tags: Optional[List[str]] = None
+        cofactor_tags: Optional[List[str]] = None,
+        meal_date: Optional[str] = None,
     ):
         resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
-        alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
+        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
+        resolved_date = self._resolve_meal_date(meal_time, meal_date, reference_dt=now_kst())
         with self._get_connection() as conn:
             cur = conn.cursor()
             if current_history_id is None:
@@ -744,13 +828,15 @@ class StorageManager:
                     current_history_id = existing["current_history_id"]
             cur.execute("""
             INSERT OR REPLACE INTO active_timer_state
-            (id, meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
-             allergen_tags, meal_type, meal_desc, is_active, current_history_id, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            (id, meal_date, meal_time, safe_hours, allergen_buffer_hours, alcohol_buffer_hours, cofactor_buffer_hours,
+             cofactor_tags, effective_safe_hours, allergen_tags, meal_type, meal_desc, is_active, current_history_id, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """, (
+                resolved_date,
                 meal_time,
                 float(safe_hours),
                 alg_buf,
+                alc_buf,
                 cof_buf,
                 json.dumps(resolved_cofs, ensure_ascii=False),
                 eff_hours,
@@ -771,11 +857,15 @@ class StorageManager:
                 return None
             algs = json.loads(row["allergen_tags"]) if row["allergen_tags"] else []
             cofs = json.loads(row["cofactor_tags"]) if ("cofactor_tags" in row.keys() and row["cofactor_tags"]) else []
-            alg_buf, cof_buf, calc_eff = self._compute_timer_buffers(float(row["safe_hours"] or 4.0), algs, cofs)
+            alg_buf, alc_buf, cof_buf, calc_eff = self._compute_timer_buffers(float(row["safe_hours"] or 4.0), algs, cofs)
+            raw_date = row["meal_date"] if ("meal_date" in row.keys() and row["meal_date"]) else None
+            resolved_date = self._resolve_meal_date(row["meal_time"], raw_date, reference_dt=self._parse_timestamp(row["updated_at"]) or now_kst())
             return {
+                "meal_date": resolved_date,
                 "meal_time": row["meal_time"],
                 "safe_hours": row["safe_hours"],
                 "allergen_buffer_hours": row["allergen_buffer_hours"] if ("allergen_buffer_hours" in row.keys() and row["allergen_buffer_hours"] is not None) else alg_buf,
+                "alcohol_buffer_hours": row["alcohol_buffer_hours"] if ("alcohol_buffer_hours" in row.keys() and row["alcohol_buffer_hours"] is not None) else alc_buf,
                 "cofactor_buffer_hours": row["cofactor_buffer_hours"] if ("cofactor_buffer_hours" in row.keys() and row["cofactor_buffer_hours"] is not None) else cof_buf,
                 "cofactor_tags": cofs,
                 "effective_safe_hours": row["effective_safe_hours"] if ("effective_safe_hours" in row.keys() and row["effective_safe_hours"] is not None) else calc_eff,
@@ -802,22 +892,28 @@ class StorageManager:
         meal_desc: str = "",
         zone_recorded: str = "",
         message: str = "",
-        cofactor_tags: Optional[List[str]] = None
+        cofactor_tags: Optional[List[str]] = None,
+        meal_date: Optional[str] = None,
+        link_active_timer: bool = True,
     ) -> int:
         resolved_cofs = self._get_latest_cofactor_tags() if cofactor_tags is None else list(cofactor_tags)
-        alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
-        now_local_str = now_kst().strftime("%Y-%m-%d %H:%M:%S")
+        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(safe_hours, allergen_tags, resolved_cofs)
+        now_dt = now_kst()
+        now_local_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+        resolved_date = self._resolve_meal_date(meal_time, meal_date, reference_dt=now_dt)
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
             INSERT INTO timer_history_logs
-            (meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
-             allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (meal_date, meal_time, safe_hours, allergen_buffer_hours, alcohol_buffer_hours, cofactor_buffer_hours,
+             cofactor_tags, effective_safe_hours, allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
+                resolved_date,
                 meal_time,
                 float(safe_hours),
                 alg_buf,
+                alc_buf,
                 cof_buf,
                 json.dumps(resolved_cofs, ensure_ascii=False),
                 eff_hours,
@@ -829,8 +925,9 @@ class StorageManager:
                 now_local_str
             ))
             new_id = cur.lastrowid
-            # 활성 타이머에 최신 이력 ID 연결
-            cur.execute("UPDATE active_timer_state SET current_history_id = ? WHERE id = 1", (new_id,))
+            if link_active_timer:
+                # 활성 타이머에 최신 이력 ID 연결 (과거 식사 단독 기록 시에는 기존 활성 타이머 유지)
+                cur.execute("UPDATE active_timer_state SET current_history_id = ? WHERE id = 1", (new_id,))
             conn.commit()
             return new_id
 
@@ -842,7 +939,8 @@ class StorageManager:
         meal_time: Optional[str] = None,
         safe_hours: Optional[float] = None,
         allergen_tags: Optional[List[str]] = None,
-        cofactor_tags: Optional[List[str]] = None
+        cofactor_tags: Optional[List[str]] = None,
+        meal_date: Optional[str] = None,
     ) -> bool:
         """Updates meal/timer fields on an existing timer_history_logs row and recalculates effective safe hours."""
         with self._get_connection() as conn:
@@ -855,6 +953,12 @@ class StorageManager:
             new_type = meal_type if meal_type is not None else row["meal_type"]
             new_desc = meal_desc if meal_desc is not None else row["meal_desc"]
             new_time = meal_time if meal_time is not None else row["meal_time"]
+            existing_date = row["meal_date"] if ("meal_date" in row.keys() and row["meal_date"]) else None
+            new_date = self._resolve_meal_date(
+                new_time,
+                meal_date if meal_date is not None else existing_date,
+                reference_dt=self._parse_timestamp(row["recorded_at"]) or now_kst(),
+            )
             new_hours = float(safe_hours) if safe_hours is not None else float(row["safe_hours"] or 4.0)
 
             existing_algs = json.loads(row["allergen_tags"]) if row["allergen_tags"] else []
@@ -865,24 +969,24 @@ class StorageManager:
             new_cofs_list = list(cofactor_tags) if cofactor_tags is not None else existing_cofs
             new_cofs_json = json.dumps(new_cofs_list, ensure_ascii=False)
 
-            alg_buf, cof_buf, eff_hours = self._compute_timer_buffers(new_hours, new_algs_list, new_cofs_list)
+            alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(new_hours, new_algs_list, new_cofs_list)
 
             cur.execute("""
             UPDATE timer_history_logs
-            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
-                allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
-                allergen_tags = ?
+            SET meal_date = ?, meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
+                allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?,
+                cofactor_tags = ?, effective_safe_hours = ?, allergen_tags = ?
             WHERE id = ?
-            """, (new_type, new_desc, new_time, new_hours, alg_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
+            """, (new_date, new_type, new_desc, new_time, new_hours, alg_buf, alc_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
 
             # 현재 활성 타이머가 이 이력과 연결되어 있다면 활성 타이머 상태도 함께 동기화
             cur.execute("""
             UPDATE active_timer_state
-            SET meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
-                allergen_buffer_hours = ?, cofactor_buffer_hours = ?, cofactor_tags = ?, effective_safe_hours = ?,
-                allergen_tags = ?, updated_at = CURRENT_TIMESTAMP
+            SET meal_date = ?, meal_type = ?, meal_desc = ?, meal_time = ?, safe_hours = ?,
+                allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?,
+                cofactor_tags = ?, effective_safe_hours = ?, allergen_tags = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = 1 AND current_history_id = ?
-            """, (new_type, new_desc, new_time, new_hours, alg_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
+            """, (new_date, new_type, new_desc, new_time, new_hours, alg_buf, alc_buf, cof_buf, new_cofs_json, eff_hours, new_tags, history_id))
 
             conn.commit()
             return True
@@ -890,18 +994,28 @@ class StorageManager:
     def get_timer_history(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self._get_connection() as conn:
             cur = conn.cursor()
-            cur.execute("SELECT * FROM timer_history_logs ORDER BY id DESC LIMIT ?", (limit,))
+            cur.execute("""
+                SELECT * FROM timer_history_logs
+                ORDER BY COALESCE(NULLIF(TRIM(meal_date), ''), substr(recorded_at, 1, 10)) DESC,
+                         meal_time DESC,
+                         id DESC
+                LIMIT ?
+            """, (limit,))
             rows = cur.fetchall()
             logs = []
             for r in rows:
                 algs = json.loads(r["allergen_tags"]) if r["allergen_tags"] else []
                 cofs = json.loads(r["cofactor_tags"]) if ("cofactor_tags" in r.keys() and r["cofactor_tags"]) else []
-                alg_buf, cof_buf, calc_eff = self._compute_timer_buffers(float(r["safe_hours"] or 4.0), algs, cofs)
+                alg_buf, alc_buf, cof_buf, calc_eff = self._compute_timer_buffers(float(r["safe_hours"] or 4.0), algs, cofs)
+                raw_date = r["meal_date"] if ("meal_date" in r.keys() and r["meal_date"]) else None
+                resolved_date = self._resolve_meal_date(r["meal_time"], raw_date, reference_dt=self._parse_timestamp(r["recorded_at"]) or now_kst())
                 logs.append({
                     "id": r["id"],
+                    "meal_date": resolved_date,
                     "meal_time": r["meal_time"],
                     "safe_hours": r["safe_hours"],
                     "allergen_buffer_hours": r["allergen_buffer_hours"] if ("allergen_buffer_hours" in r.keys() and r["allergen_buffer_hours"] is not None) else alg_buf,
+                    "alcohol_buffer_hours": r["alcohol_buffer_hours"] if ("alcohol_buffer_hours" in r.keys() and r["alcohol_buffer_hours"] is not None) else alc_buf,
                     "cofactor_buffer_hours": r["cofactor_buffer_hours"] if ("cofactor_buffer_hours" in r.keys() and r["cofactor_buffer_hours"] is not None) else cof_buf,
                     "cofactor_tags": cofs,
                     "effective_safe_hours": r["effective_safe_hours"] if ("effective_safe_hours" in r.keys() and r["effective_safe_hours"] is not None) else calc_eff,
@@ -967,7 +1081,10 @@ class StorageManager:
             tags = l.get("allergen_tags") or []
             cof_tags = l.get("cofactor_tags") or []
             has_alg = len(tags) > 0
+            has_food_alg = any(t in self.HIGH_RISK_ALLERGENS for t in tags)
+            has_alc = any(t in self.ALCOHOL_TAGS for t in tags)
             has_cof = len(cof_tags) > 0 or float(l.get("cofactor_buffer_hours") or 0.0) > 0
+            is_compound = (has_food_alg and (has_cof or has_alc)) or (has_alc and has_cof)
 
             if has_alg:
                 meal_type_allergen_counts[mtype] += 1
@@ -977,7 +1094,12 @@ class StorageManager:
                 allergen_free_count += 1
 
             rec_dt = self._parse_timestamp(l.get("recorded_at"))
-            if rec_dt and rec_dt >= recent_7d_cutoff:
+            meal_date_str = str(l.get("meal_date") or "").strip()[:10]
+            if not meal_date_str:
+                meal_date_str = rec_dt.strftime("%Y-%m-%d") if rec_dt else str(l.get("recorded_at") or "")[:10]
+
+            meal_dt = self._parse_timestamp(f"{meal_date_str} {l.get('meal_time') or '00:00'}") or rec_dt
+            if meal_dt and meal_dt >= recent_7d_cutoff:
                 recent_7d_total += 1
                 if has_alg:
                     recent_7d_allergen += 1
@@ -988,9 +1110,11 @@ class StorageManager:
                 if desc not in menu_allergens and tags:
                     menu_allergens[desc] = tags
 
-            if has_alg and has_cof:
+            if is_compound:
                 compound_risk_meals.append({
                     "id": l["id"],
+                    "meal_date": meal_date_str,
+                    "meal_time": l.get("meal_time") or "",
                     "recorded_at": l["recorded_at"],
                     "meal_type": mtype,
                     "meal_desc": desc or "(메뉴 미기재)",
@@ -999,8 +1123,7 @@ class StorageManager:
                     "effective_safe_hours": round(eff_h, 1)
                 })
 
-            rec_date = str(l.get("recorded_at") or "")[:10]
-            date_match = rec_date in episode_dates
+            date_match = meal_date_str in episode_dates
             trigger_match = bool(desc) and any(
                 (desc in trig or any(tok in trig for tok in desc.split() if len(tok) >= 2))
                 for trig in episode_triggers_text
@@ -1008,6 +1131,8 @@ class StorageManager:
             if date_match or trigger_match:
                 correlated_meals.append({
                     "id": l["id"],
+                    "meal_date": meal_date_str,
+                    "meal_time": l.get("meal_time") or "",
                     "recorded_at": l["recorded_at"],
                     "meal_type": mtype,
                     "meal_desc": desc or "(메뉴 미기재)",
@@ -1068,7 +1193,10 @@ class StorageManager:
             tags = l.get("allergen_tags") or []
             cof_tags = l.get("cofactor_tags") or []
             has_alg = len(tags) > 0
+            has_food_alg = any(t in self.HIGH_RISK_ALLERGENS for t in tags)
+            has_alc = any(t in self.ALCOHOL_TAGS for t in tags)
             has_cof = len(cof_tags) > 0 or float(l.get("cofactor_buffer_hours") or 0.0) > 0
+            is_compound = (has_food_alg and (has_cof or has_alc)) or (has_alc and has_cof)
             desc = (l.get("meal_desc") or "").strip()
             if desc:
                 if has_alg:
@@ -1079,17 +1207,20 @@ class StorageManager:
                     safe_menu_counts[desc] += 1
 
             rec_dt = self._parse_timestamp(l.get("recorded_at"))
-            d_key = rec_dt.strftime("%Y-%m-%d") if rec_dt else str(l.get("recorded_at") or "")[:10]
+            d_key = str(l.get("meal_date") or "").strip()[:10]
+            if not d_key:
+                d_key = rec_dt.strftime("%Y-%m-%d") if rec_dt else str(l.get("recorded_at") or "")[:10]
             if d_key in daily_map:
                 entry = daily_map[d_key]
                 entry["total_count"] += 1
                 if has_alg:
                     entry["allergen_count"] += 1
-                if has_alg and has_cof:
+                if is_compound:
                     entry["compound_count"] += 1
                 entry["meals"].append({
                     "meal_type": l.get("meal_type") or "식사",
                     "meal_desc": desc or "(메뉴 미기재)",
+                    "meal_date": d_key,
                     "meal_time": l.get("meal_time") or "",
                     "allergen_tags": tags,
                     "cofactor_tags": cof_tags,
@@ -1101,6 +1232,7 @@ class StorageManager:
         safe_days_14d = 0
         for d_key in sorted(daily_map.keys()):
             entry = daily_map[d_key]
+            entry["meals"].sort(key=lambda m: m.get("meal_time") or "")
             if entry["total_count"] > 0:
                 recorded_days_14d += 1
             if entry["has_episode"] or entry["compound_count"] > 0:
@@ -1138,7 +1270,7 @@ class StorageManager:
         else:
             if len(compound_risk_meals) > 0:
                 insights.append(
-                    f"알레르겐과 컨디션 보조인자가 겹친 복합 위험 식사가 {len(compound_risk_meals)}건 있습니다. 감기·생리·고피로·진통제 복용일에는 저위험 식사를 우선 선택하세요."
+                    f"알레르겐과 알코올(음주)·컨디션 보조인자가 겹친 복합 위험 식사가 {len(compound_risk_meals)}건 있습니다. 음주나 감기·생리·고피로·진통제 복용일에는 운동 간격을 충분히 확보하세요."
                 )
             risky_mts = [m for m in meal_type_risk if m["total_count"] > 0 and m["allergen_count"] > 0]
             if risky_mts:
@@ -1148,9 +1280,14 @@ class StorageManager:
                 )
             if allergen_counts:
                 top_alg, top_alg_cnt = allergen_counts.most_common(1)[0]
-                insights.append(
-                    f"가장 자주 노출된 주의 알레르겐은 '{top_alg}'({top_alg_cnt}회)입니다. 외식 시 소스·튀김옷·육수 등 숨은 성분을 확인하세요."
-                )
+                if top_alg in self.ALCOHOL_TAGS:
+                    insights.append(
+                        f"가장 자주 기록된 주의 요인은 '{top_alg}'({top_alg_cnt}회)입니다. 음주는 장관 투과성을 높여 FDEIA 임계값을 낮추므로 음주 후 운동 제한 시간을 반드시 지켜주세요."
+                    )
+                else:
+                    insights.append(
+                        f"가장 자주 노출된 주의 알레르겐은 '{top_alg}'({top_alg_cnt}회)입니다. 외식 시 소스·튀김옷·육수 등 숨은 성분을 확인하세요."
+                    )
             if streak_safe_meals >= 3:
                 insights.append(
                     f"최근 {streak_safe_meals}끼 연속으로 주요 알레르겐 없이 안전하게 식사를 관리 중입니다."
@@ -1475,16 +1612,24 @@ class StorageManager:
                 t_safe = float(t.get("safe_hours", 4.0))
                 t_algs = t.get("allergen_tags", [])
                 t_cofs = t.get("cofactor_tags", [])
-                calc_alg_buf, calc_cof_buf, calc_eff = self._compute_timer_buffers(t_safe, t_algs, t_cofs)
+                calc_alg_buf, calc_alc_buf, calc_cof_buf, calc_eff = self._compute_timer_buffers(t_safe, t_algs, t_cofs)
+                t_rec = t.get("recorded_at", now_kst().isoformat())
+                t_meal_date = self._resolve_meal_date(
+                    t.get("meal_time", ""),
+                    t.get("meal_date"),
+                    reference_dt=self._parse_timestamp(t_rec) or now_kst(),
+                )
                 cur.execute("""
                 INSERT INTO timer_history_logs
-                (meal_time, safe_hours, allergen_buffer_hours, cofactor_buffer_hours, cofactor_tags, effective_safe_hours,
-                 allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (meal_date, meal_time, safe_hours, allergen_buffer_hours, alcohol_buffer_hours, cofactor_buffer_hours,
+                 cofactor_tags, effective_safe_hours, allergen_tags, meal_type, meal_desc, zone_recorded, message, recorded_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
+                    t_meal_date,
                     t.get("meal_time", ""),
                     t_safe,
                     float(t["allergen_buffer_hours"]) if t.get("allergen_buffer_hours") is not None else calc_alg_buf,
+                    float(t["alcohol_buffer_hours"]) if t.get("alcohol_buffer_hours") is not None else calc_alc_buf,
                     float(t["cofactor_buffer_hours"]) if t.get("cofactor_buffer_hours") is not None else calc_cof_buf,
                     json.dumps(t_cofs, ensure_ascii=False),
                     float(t["effective_safe_hours"]) if t.get("effective_safe_hours") is not None else calc_eff,
@@ -1493,7 +1638,7 @@ class StorageManager:
                     t.get("meal_desc", ""),
                     t.get("zone_recorded", ""),
                     t.get("message", ""),
-                    t.get("recorded_at", now_kst().isoformat())
+                    t_rec
                 ))
             conn.commit()
 

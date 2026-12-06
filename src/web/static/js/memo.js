@@ -101,6 +101,14 @@
         btn.classList.add(v.includes('새우') ? 'active-danger' : 'active-warning');
       }
     });
+
+    if (srcAlgs.includes('알코올') || srcAlgs.includes('음주')) {
+      document.querySelectorAll('#tplCofactorChips .chip-btn').forEach(btn => {
+        if ((btn.dataset.val || '').includes('알코올')) {
+          btn.classList.add('active-danger');
+        }
+      });
+    }
   }
 
   function prefillTemplateFromCondition() {

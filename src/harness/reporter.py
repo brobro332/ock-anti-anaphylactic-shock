@@ -331,7 +331,7 @@ class MedicalReporter:
             f"* **보유 상비 약물:** {profile.epipen_name} (유효기간: {profile.epipen_expiry or '미기재'}) / {profile.inhaler_name}",
             f"* **관찰 기간 / 총 기록:** {period_str} / 총 **{total_eps}건** (2개 이상 계통 보고 **{wao_count}건**)",
             f"* **시야 이상·실신감 보고:** **{syncope_count}건** / 에피네프린 투여 **{epipen_count}건** / 2차 증상 재발 보고 **{biphasic_count}건**",
-            f"* **식후 안전시간 관리 설정:** 기본 {profile.safe_post_meal_hours}시간 (고위험 알레르겐 +1.0h, 보조인자 +0.5h)",
+            f"* **식후 안전시간 관리 설정:** 기본 {profile.safe_post_meal_hours}시간 (고위험 알레르겐 +1.0h, 알코올 +1.0h, 보조인자 +0.5h)",
             "",
             "---",
             "",

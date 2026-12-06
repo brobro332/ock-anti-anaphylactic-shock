@@ -643,6 +643,7 @@ def create_app(
         req: Dict[str, Any] = Depends(_read_json_body),
     ):
         try:
+            meal_date = req.get("meal_date", None)
             meal_time = req.get("meal_time", "20:00")
             safe_hours = float(req.get("safe_hours", 4.0))
             allergen_tags = req.get("allergen_tags", [])
@@ -659,6 +660,7 @@ def create_app(
                 meal_desc=meal_desc,
                 is_active=True,
                 cofactor_tags=cofactor_tags,
+                meal_date=meal_date,
             )
             if sync_history:
                 active = store.get_active_timer()
@@ -667,6 +669,7 @@ def create_app(
                         active["current_history_id"],
                         meal_type=meal_type,
                         meal_desc=meal_desc,
+                        meal_date=meal_date,
                         meal_time=meal_time,
                         safe_hours=safe_hours,
                         allergen_tags=allergen_tags,
@@ -703,6 +706,8 @@ def create_app(
                 zone_recorded=req.get("zone", "DANGER"),
                 message=req.get("message", ""),
                 cofactor_tags=req.get("cofactor_tags", None),
+                meal_date=req.get("meal_date", None),
+                link_active_timer=bool(req.get("link_active_timer", True)),
             )
             return {"status": "logged", "id": new_id}
         except Exception as exc:
@@ -719,6 +724,7 @@ def create_app(
                 history_id=history_id,
                 meal_type=req.get("meal_type"),
                 meal_desc=req.get("meal_desc"),
+                meal_date=req.get("meal_date"),
                 meal_time=req.get("meal_time"),
                 safe_hours=req.get("safe_hours"),
                 allergen_tags=req.get("allergen_tags"),
