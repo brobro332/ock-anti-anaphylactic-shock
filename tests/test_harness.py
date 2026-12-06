@@ -485,6 +485,10 @@ class TestAnaphylaxisHarness(unittest.TestCase):
                 "INSERT INTO timer_history_logs (meal_time, safe_hours, allergen_buffer_hours, effective_safe_hours, allergen_tags, meal_type, meal_desc, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 ("11:00", 4.0, 0.0, 4.0, '[]', "아침", "미역국", "2026-12-06 11:02:00")
             )
+            conn.execute(
+                "INSERT INTO timer_history_logs (meal_time, safe_hours, allergen_buffer_hours, effective_safe_hours, allergen_tags, meal_type, meal_desc, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ("17:30", 4.0, 0.0, 4.0, '[]', "점심", "오징어 회 & 술 1병", "2026-12-05 14:40:00")
+            )
             conn.execute("PRAGMA user_version = 1;")
             conn.commit()
             conn.close()
@@ -493,9 +497,25 @@ class TestAnaphylaxisHarness(unittest.TestCase):
             m_logs = migrated.get_timer_history()
             ramen = next(l for l in m_logs if l["meal_desc"] == "카라이라멘")
             soup = next(l for l in m_logs if l["meal_desc"] == "미역국")
+            squid = next(l for l in m_logs if l["meal_desc"] == "오징어 회 & 술 1병")
             self.assertEqual(ramen["meal_date"], "2026-12-05")
             self.assertEqual(soup["meal_date"], "2026-12-06")
+            self.assertEqual(squid["meal_date"], "2026-12-05")
             self.assertEqual(ramen["alcohol_buffer_hours"], 0.0)
+
+            # 4. v2에서 이미 12-04로 과보정된 행이 v3 마이그레이션으로 12-05로 자동 복원되는지 검증
+            conn2 = sqlite3.connect(mig_db)
+            conn2.execute("UPDATE timer_history_logs SET meal_date = '2026-12-04' WHERE meal_desc = '오징어 회 & 술 1병'")
+            conn2.execute("PRAGMA user_version = 2;")
+            conn2.commit()
+            conn2.close()
+
+            recovered = StorageManager(db_path=mig_db, backup_dir=self.test_backup)
+            r_logs = recovered.get_timer_history()
+            squid_rec = next(l for l in r_logs if l["meal_desc"] == "오징어 회 & 술 1병")
+            ramen_rec = next(l for l in r_logs if l["meal_desc"] == "카라이라멘")
+            self.assertEqual(squid_rec["meal_date"], "2026-12-05")
+            self.assertEqual(ramen_rec["meal_date"], "2026-12-05")
         finally:
             if os.path.exists(mig_db):
                 os.remove(mig_db)

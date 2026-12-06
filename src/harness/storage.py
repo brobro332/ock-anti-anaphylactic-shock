@@ -232,7 +232,7 @@ class StorageManager:
                     )
 
             # 기존 행 중 meal_date가 비어 있는 레코드 자동 보정
-            # (기록 시각보다 식사 시각이 10분 이상 늦은 경우 전날 식사로 자동 보정: 예 12-06 11:01 기록 + 22:50 식사 -> 12-05)
+            # (기록 시각보다 식사 시각이 6시간 이상 늦은 명백한 자정 경계만 전날 식사로 보정: 예 12-06 11:01 기록 + 22:50 식사 -> 12-05)
             cur.execute("SELECT id, meal_time, recorded_at FROM timer_history_logs WHERE meal_date IS NULL OR TRIM(meal_date) = ''")
             pending_date_rows = cur.fetchall()
             for pdr in pending_date_rows:
@@ -338,6 +338,21 @@ class StorageManager:
 
             if user_ver < 2:
                 cur.execute("PRAGMA user_version = 2;")
+
+            # 1회성 보정 (user_version < 3): v2에서 10분~6시간 차이로 전날로 과보정된 행(예: 14:40 기록 + 17:30 수정)을 당일로 복원
+            if user_ver < 3:
+                cur.execute("SELECT id, meal_date, meal_time, recorded_at FROM timer_history_logs WHERE meal_date IS NOT NULL AND TRIM(meal_date) != ''")
+                for rr in cur.fetchall():
+                    rec_dt = self._parse_timestamp(rr["recorded_at"])
+                    hm = self._parse_hhmm(rr["meal_time"])
+                    if not rec_dt or hm is None:
+                        continue
+                    prev_day_str = (rec_dt - timedelta(days=1)).strftime("%Y-%m-%d")
+                    same_day_str = rec_dt.strftime("%Y-%m-%d")
+                    same_day_dt = rec_dt.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+                    if rr["meal_date"] == prev_day_str and (rec_dt + timedelta(minutes=10) < same_day_dt <= rec_dt + timedelta(hours=6)):
+                        cur.execute("UPDATE timer_history_logs SET meal_date = ? WHERE id = ?", (same_day_str, rr["id"]))
+                cur.execute("PRAGMA user_version = 3;")
 
             conn.commit()
 
@@ -739,9 +754,10 @@ class StorageManager:
         """
         Resolves the meal date (YYYY-MM-DD).
         - If explicit valid YYYY-MM-DD is provided, uses it.
-        - Otherwise uses reference_dt (default now_kst()), shifting to previous day when
-          meal_time is more than 10 minutes ahead of reference_dt's clock time
-          (e.g., recording yesterday's 22:50 dinner at 11:01 the next morning).
+        - Otherwise uses reference_dt (default now_kst()), shifting to previous day only when
+          meal_time is more than 6 hours ahead of reference_dt's clock time
+          (e.g., recording yesterday's 22:50 dinner at 11:01 the next morning, without
+          misclassifying same-day edits like recording at 14:40 and updating meal_time to 17:30).
         """
         if meal_date:
             s = str(meal_date).strip()[:10]
@@ -756,7 +772,7 @@ class StorageManager:
         if hm is not None:
             h, m = hm
             same_day_dt = ref.replace(hour=h, minute=m, second=0, microsecond=0)
-            if same_day_dt > ref + timedelta(minutes=10):
+            if same_day_dt > ref + timedelta(hours=6):
                 return (ref - timedelta(days=1)).strftime("%Y-%m-%d")
         return ref.strftime("%Y-%m-%d")
 

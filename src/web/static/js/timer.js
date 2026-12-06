@@ -22,7 +22,7 @@
       return new Date(y, mo - 1, d, mealH || 0, mealM || 0, 0);
     }
     const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), mealH || 0, mealM || 0, 0);
-    if (dt.getTime() > now.getTime() + 10 * 60 * 1000) {
+    if (dt.getTime() > now.getTime() + 6 * 3600 * 1000) {
       dt.setDate(dt.getDate() - 1);
     }
     return dt;
@@ -389,11 +389,11 @@
       const now = new Date();
       const [h, m] = timeVal.split(':').map(Number);
       const sameDayDt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h || 0, m || 0, 0);
-      if (sameDayDt.getTime() > now.getTime() + 10 * 60 * 1000) {
+      if (sameDayDt.getTime() > now.getTime() + 6 * 3600 * 1000) {
         const yestStr = getOffsetDateStr(-1);
         dateEl.value = yestStr;
         syncMealDateQuickButtons();
-        showMealDateHint(`현재 시각보다 늦은 시간이어서 '어제(${yestStr.slice(5)})' 식사로 자동 설정되었습니다.`);
+        showMealDateHint(`현재 시각보다 6시간 이상 늦은 시간이어서 '어제(${yestStr.slice(5)})' 식사로 자동 설정되었습니다.`);
       } else {
         showMealDateHint('');
       }
