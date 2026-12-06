@@ -460,6 +460,21 @@ class TestAnaphylaxisHarness(unittest.TestCase):
         self.assertEqual(act["meal_date"], today_str)
         self.assertEqual(act["current_history_id"], h_today)
 
+        # 반면 활성 타이머(11:00)보다 더 최신 식단(12:35 스콘, 밀가루+계란=5.0h)이 이력에 추가/수정되면 자동 최신화되어야 함
+        h_scone = self.storage.log_timer_history(
+            "12:35", 4.0, ["밀가루", "계란"],
+            meal_type="간식/야식", meal_desc="통아몬드스콘",
+            meal_date=today_str, cofactor_tags=[], link_active_timer=False
+        )
+        act_promoted = self.storage.get_active_timer()
+        self.assertEqual(act_promoted["meal_time"], "12:35")
+        self.assertEqual(act_promoted["meal_desc"], "통아몬드스콘")
+        self.assertEqual(act_promoted["effective_safe_hours"], 5.0)
+        self.assertEqual(act_promoted["current_history_id"], h_scone)
+        # 이후 검증을 위해 스콘 테스트 행 삭제 후 기존 2건 기준으로 계속 확인
+        self.storage.delete_timer_history(h_scone)
+        self.storage.save_active_timer("11:00", 4.0, [], meal_type="아침", meal_desc="미역국", meal_date=today_str, current_history_id=h_today)
+
         # 이력은 실제 식사 일시 내림차순: 오늘 11:00 -> 어제 22:50
         logs = self.storage.get_timer_history()
         self.assertEqual(len(logs), 2)

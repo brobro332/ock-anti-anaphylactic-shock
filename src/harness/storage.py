@@ -851,8 +851,79 @@ class StorageManager:
             ))
             conn.commit()
 
+    @staticmethod
+    def _meal_sort_key(meal_date: Optional[str], meal_time: Optional[str]) -> tuple:
+        return (str(meal_date or "").strip()[:10], str(meal_time or "").strip()[:5])
+
+    def _promote_latest_history_if_newer(self, conn: sqlite3.Connection) -> bool:
+        """
+        If active_timer_state is active (is_active=1) but timer_history_logs contains
+        a strictly newer meal (by meal_date, meal_time), promotes that latest meal to
+        active_timer_state so the countdown and push notifications stay in sync.
+        """
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM active_timer_state WHERE id = 1")
+        act = cur.fetchone()
+        if not act or not act["is_active"]:
+            return False
+
+        cur.execute("""
+            SELECT * FROM timer_history_logs
+            ORDER BY COALESCE(NULLIF(TRIM(meal_date), ''), substr(recorded_at, 1, 10)) DESC,
+                     meal_time DESC,
+                     id DESC
+            LIMIT 1
+        """)
+        latest = cur.fetchone()
+        if not latest:
+            return False
+
+        act_date = act["meal_date"] or self._resolve_meal_date(
+            act["meal_time"], None, reference_dt=self._parse_timestamp(act["updated_at"]) or now_kst()
+        )
+        lat_date = latest["meal_date"] or self._resolve_meal_date(
+            latest["meal_time"], None, reference_dt=self._parse_timestamp(latest["recorded_at"]) or now_kst()
+        )
+
+        if self._meal_sort_key(lat_date, latest["meal_time"]) <= self._meal_sort_key(act_date, act["meal_time"]):
+            return False
+
+        algs = json.loads(latest["allergen_tags"]) if latest["allergen_tags"] else []
+        cofs = json.loads(latest["cofactor_tags"]) if ("cofactor_tags" in latest.keys() and latest["cofactor_tags"]) else []
+        alg_buf, alc_buf, cof_buf, eff_hours = self._compute_timer_buffers(
+            self.FIXED_BASE_SAFE_HOURS, algs, cofs
+        )
+        n_danger, n_safe = self._compute_initial_notification_flags(lat_date, latest["meal_time"], eff_hours)
+        cur.execute("""
+            UPDATE active_timer_state
+            SET meal_date = ?, meal_time = ?, safe_hours = ?,
+                allergen_buffer_hours = ?, alcohol_buffer_hours = ?, cofactor_buffer_hours = ?,
+                cofactor_tags = ?, effective_safe_hours = ?, allergen_tags = ?,
+                meal_type = ?, meal_desc = ?, current_history_id = ?,
+                notified_danger_end = ?, notified_safe_end = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+        """, (
+            lat_date,
+            latest["meal_time"],
+            self.FIXED_BASE_SAFE_HOURS,
+            alg_buf,
+            alc_buf,
+            cof_buf,
+            json.dumps(cofs, ensure_ascii=False),
+            eff_hours,
+            json.dumps(algs, ensure_ascii=False),
+            latest["meal_type"] if "meal_type" in latest.keys() else "식사",
+            latest["meal_desc"] if "meal_desc" in latest.keys() else "",
+            latest["id"],
+            n_danger,
+            n_safe,
+        ))
+        return True
+
     def get_active_timer(self) -> Optional[Dict[str, Any]]:
         with self._get_connection() as conn:
+            if self._promote_latest_history_if_newer(conn):
+                conn.commit()
             cur = conn.cursor()
             cur.execute("SELECT * FROM active_timer_state WHERE id = 1")
             row = cur.fetchone()
@@ -957,6 +1028,7 @@ class StorageManager:
             if link_active_timer:
                 # 활성 타이머에 최신 이력 ID 연결 (과거 식사 단독 기록 시에는 기존 활성 타이머 유지)
                 cur.execute("UPDATE active_timer_state SET current_history_id = ? WHERE id = 1", (new_id,))
+            self._promote_latest_history_if_newer(conn)
             conn.commit()
             return new_id
 
@@ -1019,6 +1091,7 @@ class StorageManager:
             WHERE id = 1 AND current_history_id = ?
             """, (new_date, new_type, new_desc, new_time, new_hours, alg_buf, alc_buf, cof_buf, new_cofs_json, eff_hours, new_tags, n_danger, n_safe, history_id))
 
+            self._promote_latest_history_if_newer(conn)
             conn.commit()
             return True
 

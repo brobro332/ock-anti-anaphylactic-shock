@@ -245,6 +245,12 @@
           updateMealBadge();
           calcTimer();
           if (typeof syncPlannerCofactorFromTracker === 'function') syncPlannerCofactorFromTracker();
+        } else {
+          isTimerActive = false;
+          activeTimerSnapshot = null;
+          localStorage.setItem('sentinel_timer_active', 'false');
+          refreshPastMealModeUI();
+          renderStoppedTimer();
         }
       }).catch(() => {});
   }
