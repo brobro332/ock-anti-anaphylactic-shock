@@ -60,6 +60,7 @@ BACKUP_DIR = os.path.join(PROJECT_ROOT, "backups")
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("image/png", ".png")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
@@ -268,7 +269,7 @@ def create_app(
             headers={"Cache-Control": "no-cache"},
         )
 
-    @app.get("/manifest.webmanifest", include_in_schema=False)
+    @app.api_route("/manifest.webmanifest", methods=["GET", "HEAD"], include_in_schema=False)
     def serve_manifest():
         manifest_path = os.path.join(STATIC_DIR, "manifest.webmanifest")
         if not os.path.isfile(manifest_path):
@@ -279,7 +280,7 @@ def create_app(
             headers={"Cache-Control": "no-cache"},
         )
 
-    @app.get("/sw.js", include_in_schema=False)
+    @app.api_route("/sw.js", methods=["GET", "HEAD"], include_in_schema=False)
     def serve_service_worker():
         sw_path = os.path.join(STATIC_DIR, "sw.js")
         if not os.path.isfile(sw_path):
@@ -293,7 +294,7 @@ def create_app(
             },
         )
 
-    @app.get("/offline-emergency.html", include_in_schema=False)
+    @app.api_route("/offline-emergency.html", methods=["GET", "HEAD"], include_in_schema=False)
     def serve_offline_emergency():
         em_path = os.path.join(STATIC_DIR, "offline-emergency.html")
         if not os.path.isfile(em_path):
@@ -304,7 +305,32 @@ def create_app(
             headers={"Cache-Control": "no-cache"},
         )
 
-    @app.get("/static/{asset_path:path}", include_in_schema=False)
+    @app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/apple-touch-icon-precomposed.png", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/apple-touch-icon-180x180.png", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/apple-touch-icon-180x180-precomposed.png", methods=["GET", "HEAD"], include_in_schema=False)
+    def serve_apple_touch_icon():
+        icon_path = os.path.join(STATIC_DIR, "icons", "apple-touch-icon.png")
+        if not os.path.isfile(icon_path):
+            raise HTTPException(status_code=404, detail="File Not Found")
+        return FileResponse(
+            icon_path,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+    def serve_favicon():
+        icon_path = os.path.join(STATIC_DIR, "icons", "icon-192.png")
+        if not os.path.isfile(icon_path):
+            raise HTTPException(status_code=404, detail="File Not Found")
+        return FileResponse(
+            icon_path,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    @app.api_route("/static/{asset_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def serve_static_asset(asset_path: str):
         full_path = os.path.realpath(os.path.join(STATIC_DIR, asset_path))
         if not full_path.startswith(STATIC_DIR + os.sep) and full_path != STATIC_DIR:

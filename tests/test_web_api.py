@@ -403,10 +403,22 @@ class TestFastApiWebServer(unittest.TestCase):
         self.assertEqual(r_off.status_code, 200)
         self.assertIn("119", r_off.text)
 
-        for icon_path in ("/static/icons/icon-192.png", "/static/icons/icon-512.png", "/static/icons/apple-touch-icon.png"):
+        for icon_path in (
+            "/apple-touch-icon.png",
+            "/apple-touch-icon-precomposed.png",
+            "/favicon.ico",
+            "/static/icons/icon-192.png",
+            "/static/icons/icon-512.png",
+            "/static/icons/badge-96.png",
+            "/static/icons/apple-touch-icon.png",
+        ):
             r_ic = self.client.get(icon_path)
             self.assertEqual(r_ic.status_code, 200)
+            self.assertEqual(r_ic.headers["content-type"], "image/png")
             self.assertTrue(r_ic.content.startswith(b"\x89PNG"))
+            r_ic_head = self.client.head(icon_path)
+            self.assertEqual(r_ic_head.status_code, 200)
+            self.assertEqual(r_ic_head.headers["content-type"], "image/png")
 
         # 2. Unauthenticated blocked (401)
         self.assertEqual(self.client.get("/api/push/config").status_code, 401)

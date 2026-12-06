@@ -1,11 +1,11 @@
 // Anaphylaxis Sentinel Service Worker (PWA App Shell + Offline Emergency + Web Push)
-const CACHE_NAME = 'sentinel-pwa-v1';
+const CACHE_NAME = 'sentinel-pwa-v2';
 const OFFLINE_EMERGENCY_URL = '/offline-emergency.html';
 
 const PRECACHE_URLS = [
   '/',
   OFFLINE_EMERGENCY_URL,
-  '/manifest.webmanifest',
+  '/manifest.webmanifest?v=2',
   '/static/css/main.css',
   '/static/css/auth.css',
   '/static/js/api.js',
@@ -18,9 +18,10 @@ const PRECACHE_URLS = [
   '/static/js/system.js',
   '/static/js/admin.js',
   '/static/js/pwa.js',
-  '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png',
-  '/static/icons/apple-touch-icon.png'
+  '/static/icons/icon-192.png?v=2',
+  '/static/icons/icon-512.png?v=2',
+  '/static/icons/badge-96.png?v=2',
+  '/apple-touch-icon.png?v=2'
 ];
 
 self.addEventListener('install', (event) => {
@@ -110,8 +111,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/static/icons/icon-192.png',
-    badge: '/static/icons/icon-192.png',
+    icon: '/static/icons/icon-192.png?v=2',
+    badge: '/static/icons/badge-96.png?v=2',
     tag: data.tag || 'sentinel-timer',
     renotify: true,
     vibrate: [200, 100, 200],
